@@ -147,7 +147,6 @@ class Dashboard extends ItemView {
     }
     if (!this.mini) {
       const tools = box.createDiv("ig-row ig-pro");
-      tools.createSpan({ text: t("Pro preview · €15", "Aperçu Pro · 15 €") });
       button(tools, t("Resume", "Reprendre là où j’en étais"), () =>
         require("./revisit").revisit(p),
       );

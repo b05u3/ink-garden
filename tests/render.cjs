@@ -131,6 +131,8 @@ async function run() {
     await view.onOpen();
     assert(root.querySelector(".ig-cell"));
     if (view.mini) continue;
+    assert.doesNotMatch(root.textContent, /Pro preview · €15|Aperçu Pro · 15 €/i);
+    assert.equal(root.querySelectorAll(".ig-pro button").length, 2);
     assert(root.querySelector(".ig-scene canvas"));
     const folderButtons = [...root.querySelectorAll(".ig-trees button")];
     assert.equal(folderButtons.length, 3, "one tree per Markdown folder including root");
