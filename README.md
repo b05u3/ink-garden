@@ -8,7 +8,7 @@ If you want to share Ink Garden during the paid launch, please share the Payhip 
 
 ## The orchard
 
-Every tree opens a Markdown note. Tree size reflects tracked word additions. Drag horizontally to rotate and use the zoom or reset controls. On devices without WebGL 2 the same notes are accessible in a list. No 3D assets are downloaded.
+Each tree represents a folder with direct Markdown notes. Click one to browse its notes. The tree grows with the words tracked across those notes, and subfolders grow their own trees. Drag horizontally to rotate and use the zoom or reset controls. On devices without WebGL 2 the same notes are accessible in a list. No 3D assets are downloaded.
 
 Use the secret garden command for focus sessions, with a longer break every fourth session. Weekly suggestions and guided cleanup are preview features included in the launch version. The latter can append a link or move a note to Archives Ink Garden only after confirmation. Other vault sync tools may propagate these edits. Annual HTML exports include only the selected names.
 
@@ -64,5 +64,3 @@ Hidden paths and the vault configuration folder are excluded. Enter comma-separa
 ## Development
 
 Use Node.js 22+ and npm. Run npm ci --legacy-peer-deps, npm run build, then npm test. Source lives in src. The generated main.js bundles browser-compatible dependencies. Tests exercise tracking, date math, simulated mobile rendering, remote head changes, backup eligibility and local restore guards with synthetic data. They do not upload notes.
-
-The orchard shows one tree for each folder with direct Markdown notes. Select a tree to browse its notes. Subfolders have their own trees.
