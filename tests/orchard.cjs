@@ -24,10 +24,10 @@ test("Every page is stable and all trees are grounded and spaced apart", () => {
     });
   }
 });
-test("Each note has one distinct mesh, taller with growth. GPU resources can be released.", () => {
+test("Each folder has one distinct mesh, taller with growth. GPU resources can be released.", () => {
   const scene = new THREE.Scene();
-  const items = [0, 5000].map((count) => ({
-    file: { path: "Sample.md" },
+  const items = [0, 1000, 4000, 8000].map((count) => ({
+    path: "Fiction",
     count,
   }));
   const world = makeLandscape(scene, items, 1);
@@ -36,7 +36,8 @@ test("Each note has one distinct mesh, taller with growth. GPU resources can be 
     tree.geometry.computeBoundingBox();
     return tree.geometry.boundingBox.getSize(new THREE.Vector3()).y;
   });
-  assert(sizes[1] > sizes[0]);
+  assert(sizes[1] > sizes[0] * 1.3, "1,000 words should visibly grow a tree");
+  assert(sizes[3] > sizes[2], "growth should not stop at 2,000 words");
   let released = 0;
   scene.children.forEach((o) =>
     o.geometry.addEventListener("dispose", () => released++),

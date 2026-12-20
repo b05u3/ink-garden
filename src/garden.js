@@ -1,5 +1,5 @@
 const { day, fmt, periodBounds, summarize, records, parse } = require("./core");
-const { button, picker, t } = require("./ui");
+const { button, t } = require("./ui");
 
 function progress(d, now = new Date()) {
   const today = d.days[day(now)] || 0;
@@ -30,15 +30,20 @@ function plants(d, files) {
   for (const detail of Object.values(d.activity))
     for (const [path, n] of Object.entries(detail.files))
       counts.set(path, (counts.get(path) || 0) + n);
-  return files
-    .map((f) => ({
-      file: f,
-      folder: f.parent?.path || "/",
-      count: counts.get(f.path) || 0,
-    }))
-    .sort(
-      (a, b) => b.count - a.count || a.file.path.localeCompare(b.file.path),
-    );
+  const folders = new Map();
+  for (const f of files) {
+    const path = f.parent?.path || "/";
+    if (!folders.has(path)) folders.set(path, { path, notes: [], count: 0 });
+    const folder = folders.get(path);
+    folder.notes.push(f);
+    folder.count += counts.get(f.path) || 0;
+  }
+  for (const folder of folders.values())
+    folder.notes.sort((a, b) => a.path.localeCompare(b.path));
+  return [...folders.values()].sort((a, b) =>
+    a.path === b.path ? 0 : a.path === "/" ? -1 : b.path === "/" ? 1 :
+      a.path.localeCompare(b.path),
+  );
 }
 function garden(p, el, view) {
   const d = p.data,
@@ -56,35 +61,19 @@ function garden(p, el, view) {
       text: (n >= max ? "✓ " : "○ ") + name + " · " + fmt(n) + " / " + fmt(max),
     });
 
-  const all = plants(d, p.app.vault.getMarkdownFiles()),
-    folders = [...new Set(all.map((x) => x.folder))].sort();
+  const all = plants(d, p.app.vault.getMarkdownFiles());
   if (!all.length) {
     view.clearOrchard();
     panel.createDiv({
       text: t(
-        "Create a note to plant a tree.",
-        "Crée une note pour planter un arbre.",
+        "Create a Markdown note to plant a folder tree.",
+        "Crée une note Markdown pour planter l’arbre de son dossier.",
       ),
     });
     return;
   }
   const controls = panel.createDiv("ig-row");
-  if (!folders.includes(view.plot)) view.plot = "";
-  picker(
-    controls,
-    [
-      ["", t("All plots", "Toutes les parcelles")],
-      ...folders.map((x) => [x, x]),
-    ],
-    view.plot || "",
-    (v) => {
-      view.plot = v;
-      view.page = 0;
-      view.draw();
-    },
-  );
-  const rows = all.filter((x) => !view.plot || x.folder === view.plot);
-  const last = Math.max(0, Math.ceil(rows.length / 16) - 1),
+  const last = Math.max(0, Math.ceil(all.length / 16) - 1),
     page = Math.min(view.page || 0, last);
   button(controls, "‹", () => {
     view.page = page - 1;
@@ -95,65 +84,78 @@ function garden(p, el, view) {
     view.page = page + 1;
     view.draw();
   }).disabled = page === last;
-  const pageItems = rows.slice(page * 16, page * 16 + 16);
+  const pageItems = all.slice(page * 16, page * 16 + 16);
   const sceneKey = JSON.stringify([
     now.getMonth(),
     t("en", "fr"),
-    ...pageItems.map(({ file, count }) => [file.path, count]),
+    ...pageItems.map(({ path, count, notes }) => [path, count, notes.map((f) => f.path)]),
   ]);
   const cache = view.orchardCache;
   if (
     cache &&
     cache.key === sceneKey &&
     view.orchard &&
-    pageItems.every(({ file }, i) => file === cache.files[i])
+    pageItems.flatMap(({ notes }) => notes).every((file, i) => file === cache.files[i])
   ) {
-    panel.append(cache.scene, cache.info, cache.list);
+    panel.append(cache.scene, cache.info, cache.list, cache.details);
     return;
   }
   view.clearOrchard();
   const scene = panel.createDiv("ig-scene");
-  const noteLabel = (i) =>
-    pageItems[i].file.path +
-    " · " +
-    fmt(pageItems[i].count) +
-    t(" words added", " mots ajoutés");
-  function open(i) {
-    return p.app.workspace.getLeaf("tab").openFile(pageItems[i].file);
-  }
+  const label = (path) => path === "/" ? t("Vault root", "Racine du coffre") : path;
+  const folderLabel = (i) => {
+    const { path, count, notes } = pageItems[i];
+    return label(path) + " · " + fmt(notes.length) +
+      (notes.length === 1 ? t(" note", " note") : t(" notes", " notes")) +
+      " · " + fmt(count) + t(" words added", " mots ajoutés");
+  };
   const canvas = scene.createEl("canvas");
   canvas.ariaLabel = t(
-    "3D orchard. Drag to rotate. Note list below.",
-    "Verger 3D. Glisse pour tourner. Liste des notes en dessous.",
+    "3D orchard. Drag to rotate. Folder list below.",
+    "Verger 3D. Glisse pour tourner. Liste des dossiers en dessous.",
   );
   const toolbar = scene.createDiv("ig-camera");
   const hint = t(
-    "One tree per note. Drag to rotate, click to open.",
-    "Un arbre par note. Glisse pour tourner, clique pour ouvrir.",
+    "One tree per folder. Drag to rotate, click a tree to see its notes.",
+    "Un arbre par dossier. Glisse pour tourner, clique sur un arbre pour voir ses notes.",
   );
   const info = panel.createDiv({ cls: "ig-tree-info", text: hint });
   const list = panel.createEl("details", { cls: "ig-trees" });
   list.createEl("summary", {
-    text:
-      t("Notes in this view", "Notes de cette vue") + " · " + pageItems.length,
+    text: t("Folders in this view", "Dossiers de cette vue") + " · " + pageItems.length,
   });
+  const details = panel.createDiv("ig-folder-notes");
+  function open(i, reveal = true) {
+    const folder = pageItems[i];
+    if (!folder) return;
+    view.selectedGardenFolder = folder.path;
+    details.empty();
+    details.createEl("h4", { text: folderLabel(i) });
+    for (const file of folder.notes)
+      button(details, file.basename ?? file.path.split("/").pop(), () =>
+        p.app.workspace.getLeaf("tab").openFile(file),
+      );
+    if (reveal) details.scrollIntoView?.({ block: "nearest" });
+  }
   for (const i of pageItems.keys()) {
-    const b = button(list, noteLabel(i), () => open(i));
+    const b = button(list, folderLabel(i), () => open(i));
     b.onfocus = b.onmouseenter = () => view.orchard?.select(i);
     b.onblur = b.onmouseleave = () => view.orchard?.select(-1);
   }
+  const selected = pageItems.findIndex(({ path }) => path === view.selectedGardenFolder);
+  if (selected !== -1) open(selected, false);
   function fallback() {
     scene.hidden = true;
     list.open = true;
     info.setText(
       t(
-        "3D unavailable. Open notes below.",
-        "3D indisponible. Ouvre les notes ci-dessous.",
+        "3D unavailable. Choose a folder below.",
+        "3D indisponible. Choisis un dossier ci-dessous.",
       ),
     );
   }
   function focus(i) {
-    info.setText(i < 0 ? hint : noteLabel(i));
+    info.setText(i < 0 ? hint : folderLabel(i));
   }
   const adjust = (icon, label, angle, zoom) => {
     const b = button(toolbar, icon, () => view.orchard?.move(angle, zoom));
@@ -167,10 +169,11 @@ function garden(p, el, view) {
   const token = view.orchardToken;
   view.orchardCache = {
     key: sceneKey,
-    files: pageItems.map((x) => x.file),
+    files: pageItems.flatMap(({ notes }) => notes),
     scene,
     info,
     list,
+    details,
   };
   const mount = () => {
     if (token !== view.orchardToken || p.stopped || !canvas.isConnected) return;

@@ -190,12 +190,12 @@ function makeLandscape(scene, items, season) {
     ["#43894e", "#82af36", "#389f70", "#66a640"],
     ["#d76f32", "#e8a335", "#b94328", "#76913b"],
   ];
-  items.forEach(({ file, count }, i) => {
+  items.forEach(({ path, count }, i) => {
     const [x, y, z] = sites[i],
-      seed = seedFor(file.path),
+      seed = seedFor(path),
       random = rng(seed);
     const tree = batch(),
-      scale = 0.69 + 0.42 * clamp(Math.log1p(count) / Math.log(2001), 0, 1);
+      scale = 0.58 + 0.52 * (count / (count + 500));
     const base = new Vector3(x, y, z),
       pos = (a, b, c) =>
         base.clone().add(new Vector3(a, b, c).multiplyScalar(scale));

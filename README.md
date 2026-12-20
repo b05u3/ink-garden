@@ -64,3 +64,5 @@ Hidden paths and the vault configuration folder are excluded. Enter comma-separa
 ## Development
 
 Use Node.js 22+ and npm. Run npm ci --legacy-peer-deps, npm run build, then npm test. Source lives in src. The generated main.js bundles browser-compatible dependencies. Tests exercise tracking, date math, simulated mobile rendering, remote head changes, backup eligibility and local restore guards with synthetic data. They do not upload notes.
+
+The orchard shows one tree for each folder with direct Markdown notes. Select a tree to browse its notes. Subfolders have their own trees.

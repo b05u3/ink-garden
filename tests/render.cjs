@@ -83,6 +83,9 @@ async function run() {
           parent: { path: "Fiction" },
           stat: { size: 100 },
         },
+        { path: "Fiction/b.md", parent: { path: "Fiction" }, stat: { size: 100 } },
+        { path: "Fiction/Drafts/c.md", parent: { path: "Fiction/Drafts" }, stat: { size: 100 } },
+        { path: "Welcome.md", parent: { path: "/" }, stat: { size: 100 } },
       ],
       adapter: {
         exists() {
@@ -121,7 +124,7 @@ async function run() {
   p.embed("month", embedded);
   assert(embedded.querySelector(".ig-cell"));
   assert.equal(p.data.seeded, undefined);
-  assert.equal(Object.values(p.data.sizes)[0].bytes, 100);
+  assert.equal(Object.values(p.data.sizes)[0].bytes, 400);
   for (const key of Object.keys(views)) {
     const view = views[key](leaf),
       root = (view.contentEl = doc.createElement("div"));
@@ -129,7 +132,17 @@ async function run() {
     assert(root.querySelector(".ig-cell"));
     if (view.mini) continue;
     assert(root.querySelector(".ig-scene canvas"));
-    assert(root.querySelector(".ig-trees button"));
+    const folderButtons = [...root.querySelectorAll(".ig-trees button")];
+    assert.equal(folderButtons.length, 3, "one tree per Markdown folder including root");
+    assert(folderButtons.some((b) => b.textContent.startsWith("Fiction · 2 notes")));
+    assert(folderButtons.some((b) => b.textContent.startsWith("Fiction/Drafts · 1 note")));
+    p.data.activity["2025-01-01"] = { files: { "Fiction/a.md": 800, "Fiction/b.md": 200, "Fiction/Drafts/c.md": 20 } };
+    view.draw();
+    const currentFolders = [...root.querySelectorAll(".ig-trees button")];
+    const fiction = currentFolders.find((b) => b.textContent.startsWith("Fiction ·"));
+    assert.match(fiction.textContent, /1[,.\s]?000 words added/);
+    fiction.click();
+    assert.deepEqual([...root.querySelectorAll(".ig-folder-notes button")].map((b) => b.textContent), ["a.md", "b.md"]);
     assert(!root.querySelector(".ig-butterfly"));
     assert.equal(
       root.querySelectorAll(".ig-panels>.ig-panel").length,
