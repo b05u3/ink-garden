@@ -1,10 +1,16 @@
 # Ink Garden 3.1
 
+## Paid launch, then free (€100 goal)
+
+Ink Garden starts as a one-time paid download on [Payhip](https://payhip.com/b/nDU3C), with no subscription. Once total sales of Ink Garden reach **€100**, the full plugin will become free to download and use. After that, support will be through **optional donations only**. You will not need to donate to download or use any feature.
+
+If you want to share Ink Garden during the paid launch, please share the Payhip page rather than forwarding the ZIP.
+
 ## The orchard
 
 Every tree opens a Markdown note. Tree size reflects tracked word additions. Drag horizontally to rotate and use the zoom or reset controls. On devices without WebGL 2 the same notes are accessible in a list. No 3D assets are downloaded.
 
-Use the secret garden command for focus sessions, with a longer break every fourth session. The weekly suggestions and cleanup tools are previews without billing. The latter can append a link or move a note to Archives Ink Garden only after confirmation. Other vault sync tools may propagate these edits. Annual HTML exports include only the selected names.
+Use the secret garden command for focus sessions, with a longer break every fourth session. Weekly suggestions and guided cleanup are preview features included in the launch version. The latter can append a link or move a note to Archives Ink Garden only after confirmation. Other vault sync tools may propagate these edits. Annual HTML exports include only the selected names.
 
 ## Features
 
@@ -16,11 +22,11 @@ Use the secret garden command for focus sessions, with a longer break every four
 - Switch saved destinations in preferences. Switching disables automatic transfers. Optional incoming sync runs on the private backup schedule, only for previously matched, closed Markdown notes that are unchanged locally. A local safety copy is required before replacement. New remote files, conflicts, deletions and binary replacements still require review.
 - Generate a README and SVG badge from aggregate totals locally. Optional private scheduled updates write only the two generated files under .ink-garden-stats/ on the selected private branch. Unmanaged edits stop the export. No hosted badge service or public publication is enabled.
 
-A private Obsidian plugin for writing analytics and selective GitHub backups. Requires Obsidian 1.11.4 or newer. English and French are available in preferences.
+An Obsidian plugin for writing analytics and selective GitHub backups. Requires Obsidian 1.11.4 or newer. English and French are available in preferences.
 
 ## Install and upgrade
 
-Copy main.js, styles.css and manifest.json from the private release into .obsidian/plugins/ink-garden/ in the vault. Keep data.json in place. Disable and re-enable Ink Garden, or restart Obsidian. The same three files work in a mobile vault. Use the sprout or search for Ink Garden in the command palette.
+Extract the official download ZIP and copy `main.js`, `styles.css` and `manifest.json` into `.obsidian/plugins/ink-garden/` in the vault. Keep data.json in place. Disable and re-enable Ink Garden, or restart Obsidian. The same three files work in a mobile vault. Use the sprout or search for Ink Garden in the command palette.
 
 ## Optional import
 
