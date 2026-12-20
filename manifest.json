@@ -1,7 +1,7 @@
 {
   "id": "ink-garden",
   "name": "Ink Garden",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "minAppVersion": "1.11.4",
   "description": "Track daily writing in a green contribution calendar and publish selected Markdown notes to GitHub.",
   "author": "b05u3",

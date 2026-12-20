@@ -1,6 +1,6 @@
 const { day, fmt, periodBounds, summarize, records, parse } = require("./core");
-const { button, picker, field, t } = require("./ui");
-const { Notice } = require("obsidian");
+const { button, picker, t } = require("./ui");
+
 function progress(d, now = new Date()) {
   const today = d.days[day(now)] || 0;
   const week = summarize(
@@ -23,7 +23,6 @@ function progress(d, now = new Date()) {
     week,
     xp,
     level: 1 + Math.floor(xp / 1000),
-    rare: r.longest >= 7 || r.sum >= 5000,
   };
 }
 function plants(d, files) {
@@ -56,10 +55,19 @@ function garden(p, el, view) {
     panel.createDiv({
       text: (n >= max ? "✓ " : "○ ") + name + " · " + fmt(n) + " / " + fmt(max),
     });
-  const season = Math.floor(((now.getMonth() + 1) % 12) / 3);
+
   const all = plants(d, p.app.vault.getMarkdownFiles()),
     folders = [...new Set(all.map((x) => x.folder))].sort();
-  if (!all.length) return;
+  if (!all.length) {
+    view.clearOrchard();
+    panel.createDiv({
+      text: t(
+        "Create a note to plant a tree.",
+        "Crée une note pour planter un arbre.",
+      ),
+    });
+    return;
+  }
   const controls = panel.createDiv("ig-row");
   if (!folders.includes(view.plot)) view.plot = "";
   picker(
@@ -87,126 +95,110 @@ function garden(p, el, view) {
     view.page = page + 1;
     view.draw();
   }).disabled = page === last;
-  const scene = panel.createDiv("ig-scene ig-season-" + season);
-  const info = panel.createDiv({
-    text: t(
-      "Select a plant to open its note.",
-      "Choisis une plante pour ouvrir sa note.",
-    ),
-  });
-  if (r.today > 0) scene.addClass("ig-rain");
-  rows.slice(page * 16, page * 16 + 16).forEach(({ file, count }, i) => {
-    const x = i % 4,
-      y = Math.floor(i / 4);
-    const tile = button(
-      scene,
-      count >= 2000 && r.rare
-        ? "🌸"
-        : count >= 500
-          ? ["🌲", "🌳", "🌴", "🍁"][season]
-          : count >= 100
-            ? "🌿"
-            : "🌱",
-      () => p.app.workspace.getLeaf("tab").openFile(file),
-    );
-    tile.style.left = 50 + (x - y) * 11 + "%";
-    tile.style.top = 17 + (x + y) * 10 + "%";
-    tile.style.zIndex = String(1 + x + y);
-    tile.style.fontSize = 17 + Math.min(16, Math.sqrt(count) / 2) + "px";
-    tile.title = file.path + " · " + fmt(count) + t(" words", " mots");
-    tile.ariaLabel = tile.title;
-    tile.onfocus = tile.onmouseenter = () => info.setText(tile.title);
-  });
-  const rewards = [
-    ["🪨", 1],
-    ["🍄", 2],
-    ["⛲", 4],
-    ["🪴", 6],
-    ["🏡", 10],
-    ["🦋", 15],
-  ]
-    .filter(([icon, level]) => r.level >= level || (icon === "🦋" && r.rare))
-    .map(([icon]) => icon);
-  const decoration = rewards.includes(d.decoration)
-    ? d.decoration
-    : rewards.at(-1);
-  scene.createSpan({ text: decoration, cls: "ig-butterfly" });
-  const collection = panel.createDiv("ig-row");
-  collection.createSpan({
-    text: t("Decorations", "Décorations") + " · " + rewards.length + "/6",
-  });
-  for (const item of rewards)
-    button(
-      collection,
-      item,
-      () => {
-        d.decoration = item;
-        p.save();
-        view.draw();
-      },
-      decoration === item,
-    );
-  if (r.today >= d.goal && r.week >= d.weekGoal)
-    panel.createEl("small", {
-      text: t("🏆 Double harvest", "🏆 Double récolte"),
-    });
-}
-function timer(p, el) {
-  const row = el.createDiv("ig-row"),
-    clock = row.createEl("strong");
-  const update = () => {
-    const seconds = Math.ceil(
-      Math.max(
-        0,
-        p.timerEnds ? p.timerEnds - Date.now() : (p.remaining ?? 1500000),
-      ) / 1000,
-    );
-    clock.setText(
-      (p.breakTime ? t("Break", "Pause") : t("Focus", "Concentration")) +
-        " · " +
-        Math.floor(seconds / 60) +
-        ":" +
-        String(seconds % 60).padStart(2, "0"),
-    );
-  };
-  update();
-  const control = button(
-    row,
-    p.timerEnds ? t("Pause", "Suspendre") : t("Start", "Démarrer"),
-    () => {
-      if (p.timerEnds) {
-        p.remaining = Math.max(0, p.timerEnds - Date.now());
-        p.timerEnds = null;
-      } else p.timerEnds = Date.now() + (p.remaining ?? 1500000);
-      p.refresh();
-    },
+  const pageItems = rows.slice(page * 16, page * 16 + 16);
+  const sceneKey = JSON.stringify([
+    now.getMonth(),
+    t("en", "fr"),
+    ...pageItems.map(({ file, count }) => [file.path, count]),
+  ]);
+  const cache = view.orchardCache;
+  if (
+    cache &&
+    cache.key === sceneKey &&
+    view.orchard &&
+    pageItems.every(({ file }, i) => file === cache.files[i])
+  ) {
+    panel.append(cache.scene, cache.info, cache.list);
+    return;
+  }
+  view.clearOrchard();
+  const scene = panel.createDiv("ig-scene");
+  const noteLabel = (i) =>
+    pageItems[i].file.path +
+    " · " +
+    fmt(pageItems[i].count) +
+    t(" words added", " mots ajoutés");
+  function open(i) {
+    return p.app.workspace.getLeaf("tab").openFile(pageItems[i].file);
+  }
+  const canvas = scene.createEl("canvas");
+  canvas.ariaLabel = t(
+    "3D orchard. Drag to rotate. Note list below.",
+    "Verger 3D. Glisse pour tourner. Liste des notes en dessous.",
   );
-  button(row, t("Reset", "Réinitialiser"), () => {
-    p.timerEnds = null;
-    p.breakTime = false;
-    p.remaining = 1500000;
-    p.refresh();
+  const toolbar = scene.createDiv("ig-camera");
+  const hint = t(
+    "One tree per note. Drag to rotate, click to open.",
+    "Un arbre par note. Glisse pour tourner, clique pour ouvrir.",
+  );
+  const info = panel.createDiv({ cls: "ig-tree-info", text: hint });
+  const list = panel.createEl("details", { cls: "ig-trees" });
+  list.createEl("summary", {
+    text:
+      t("Notes in this view", "Notes de cette vue") + " · " + pageItems.length,
   });
-  return update;
-}
-function tick(p) {
-  if (!p.timerEnds) return;
-  if (p.timerEnds <= Date.now()) {
-    p.timerEnds = null;
-    p.breakTime = !p.breakTime;
-    p.remaining = p.breakTime ? 300000 : 1500000;
-    new Notice(
-      p.breakTime
-        ? t(
-            "Focus complete. Take five minutes.",
-            "Séance terminée. Pause de cinq minutes.",
-          )
-        : t("Break complete.", "Pause terminée."),
+  for (const i of pageItems.keys()) {
+    const b = button(list, noteLabel(i), () => open(i));
+    b.onfocus = b.onmouseenter = () => view.orchard?.select(i);
+    b.onblur = b.onmouseleave = () => view.orchard?.select(-1);
+  }
+  function fallback() {
+    scene.hidden = true;
+    list.open = true;
+    info.setText(
+      t(
+        "3D unavailable. Open notes below.",
+        "3D indisponible. Ouvre les notes ci-dessous.",
+      ),
     );
-    p.refresh();
-  } else
-    for (const leaf of p.app.workspace.getLeavesOfType("ink-garden-calendar"))
-      leaf.view.updateClock?.();
+  }
+  function focus(i) {
+    info.setText(i < 0 ? hint : noteLabel(i));
+  }
+  const adjust = (icon, label, angle, zoom) => {
+    const b = button(toolbar, icon, () => view.orchard?.move(angle, zoom));
+    b.ariaLabel = b.title = label;
+  };
+  adjust("↶", t("Rotate left", "Tourner à gauche"), -0.45, 1);
+  adjust("↷", t("Rotate right", "Tourner à droite"), 0.45, 1);
+  adjust("−", t("Zoom out", "Dézoomer"), 0, 0.87);
+  adjust("+", t("Zoom in", "Zoomer"), 0, 1.15);
+  adjust("⌂", t("Reset view", "Recentrer"), 0, 0);
+  const token = view.orchardToken;
+  view.orchardCache = {
+    key: sceneKey,
+    files: pageItems.map((x) => x.file),
+    scene,
+    info,
+    list,
+  };
+  const mount = () => {
+    if (token !== view.orchardToken || p.stopped || !canvas.isConnected) return;
+    try {
+      view.orchard = require("./orchard").mount(canvas, pageItems, view, {
+        focus,
+        open,
+        fallback,
+      });
+    } catch (e) {
+      fallback();
+    }
+  };
+  if (typeof IntersectionObserver === "undefined") {
+    fallback();
+    return;
+  }
+  view.orchardObserver = new IntersectionObserver(
+    (entries) => {
+      if (token !== view.orchardToken) return;
+      if (entries.some((entry) => entry.isIntersecting)) {
+        view.orchardObserver?.disconnect();
+        mount();
+      }
+    },
+    { rootMargin: "150px" },
+  );
+  view.orchardObserver.observe(scene);
 }
 function embed(p, source, el) {
   const key = source.trim(),
@@ -230,4 +222,4 @@ function embed(p, source, el) {
   }
   button(el, t("Open", "Ouvrir"), () => p.show());
 }
-module.exports = { garden, timer, tick, embed, plants, progress };
+module.exports = { garden, embed, plants, progress };

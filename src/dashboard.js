@@ -86,7 +86,19 @@ class Dashboard extends ItemView {
   async onOpen() {
     this.draw();
   }
+  clearOrchard() {
+    this.orchardCache = null;
+    this.orchardToken = Symbol();
+    this.orchardObserver?.disconnect();
+    this.orchard?.destroy();
+    this.orchard = null;
+  }
+  async onClose() {
+    this.clearOrchard();
+  }
   draw() {
+    if (!this.orchard || this.p.data.hidden.includes("garden"))
+      this.clearOrchard();
     const p = this.p,
       d = p.data,
       today = shift(new Date(), 0),
@@ -132,6 +144,16 @@ class Dashboard extends ItemView {
       button(head, "⚙", () =>
         dialog(p, t("Preferences", "Préférences"), (el) => settings(p, el)),
       ).ariaLabel = t("Preferences", "Préférences");
+    }
+    if (!this.mini) {
+      const tools = box.createDiv("ig-row ig-pro");
+      tools.createSpan({ text: t("Pro preview · €15", "Aperçu Pro · 15 €") });
+      button(tools, t("Resume", "Reprendre là où j’en étais"), () =>
+        require("./revisit").revisit(p),
+      );
+      button(tools, t("10-minute tidy", "Ranger en 10 min"), () =>
+        require("./revisit").revisit(p, true),
+      );
     }
     if (!d.welcome && !this.mini) {
       const intro = box.createDiv("ig-panel");
@@ -412,35 +434,8 @@ class Dashboard extends ItemView {
       }
       if (id === "garden") {
         require("./garden").garden(p, el, this);
-        const plants = el.createDiv("ig-plants");
-        const milestones = [
-          [1, "🌱"],
-          [100, "🌿"],
-          [500, "🌷"],
-          [1000, "🌻"],
-          [5000, "🌳"],
-          [10000, "🌲"],
-          [25000, "🌸"],
-          [50000, "🍎"],
-          [100000, "🌴"],
-        ];
-        for (const [threshold, icon] of milestones) {
-          const plant = plants.createSpan({ text: icon });
-          plant.title = fmt(threshold) + t(" words", " mots");
-          if (rec.sum < threshold) plant.addClass("ig-locked");
-        }
-        meter(
-          el,
-          t("Lifetime words", "Mots cumulés"),
-          rec.sum,
-          milestones.find((x) => x[0] > rec.sum)?.[0] || rec.sum,
-        );
-        if (rec.longest >= 7)
-          el.createSpan({
-            text: t("🏅 Seven-day streak", "🏅 Série de sept jours"),
-          });
       }
-      if (id === "timer") this.updateClock = require("./garden").timer(p, el);
+      if (id === "timer") this.updateClock = require("./focus").timer(p, el);
       if (id === "github") {
         button(
           el,

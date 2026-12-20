@@ -8,7 +8,7 @@ Module._load = function (k, ...args) {
 };
 const { day, parse, logEdit, summarize } = require("../src/core");
 const { previousMonth, aggregate } = require("../src/insights");
-const { progress, plants, tick } = require("../src/garden");
+const { progress, plants } = require("../src/garden");
 const { terms, similarity, orphans, daily } = require("../src/explore");
 test("private statistics need opt-in and never overwrite unmanaged files", () => {
   const { reportBatch } = require("../src/report");
@@ -55,11 +55,6 @@ test("leap years, local hours, ranked notes and anonymous history", () => {
   assert.equal(progress(d, now).xp, 624);
   assert.equal(plants(d, [{ path: "b.md" }, { path: "a.md" }])[0].count, 12);
   assert.equal(progress(d, parse("2024-04-01")).xp, 624);
-  const p = { timerEnds: 1, refresh() {} };
-  tick(p);
-  assert.equal(p.remaining, 300000);
-  tick(p);
-  assert.equal(p.remaining, 300000);
 });
 test("local discovery ignores front matter, self-links and recent notes", () => {
   const files = ["a.md", "b.md", "c.md"].map((path) => ({
@@ -77,4 +72,30 @@ test("local discovery ignores front matter, self-links and recent notes", () => 
   ]);
   assert.equal(similarity([], []), 0);
   assert.equal(similarity(["lune"], ["lune"]), 1);
+});
+test("one flower per focus, long break after four", () => {
+  const p = {
+    data: { focus: { end: 1000, phase: 0, round: 3, flowers: {} } },
+    save() {},
+    refresh() {},
+  };
+  const { tick } = require("../src/focus");
+  tick(p, 1001);
+  tick(p, 1002);
+  assert.equal(p.data.focus.phase, 2);
+  assert.deepEqual(Object.values(p.data.focus.flowers), [1]);
+});
+test("revisit uses real task counts, skips ignored duplicates", () => {
+  const { select, describe } = require("../src/revisit");
+  const now = Date.now(),
+    a = describe(
+      { path: "a.md", stat: { mtime: 0 } },
+      "- [ ] jardin secret",
+      now,
+    ),
+    b = describe({ path: "b.md", stat: { mtime: now } }, "jardin secret", now);
+  const x = select([a, b], {}, "week");
+  assert.equal(x.weekly[0].a.tasks, 1);
+  assert.equal(x.queue[0].kind, "link");
+  assert.equal(select([a, b], {}, "week", [x.queue[0].id]).queue.length, 0);
 });

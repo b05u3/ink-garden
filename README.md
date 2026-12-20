@@ -1,9 +1,15 @@
-# Ink Garden 3.0
+# Ink Garden 3.1
 
-## New in 3.0
+## The orchard
+
+Every tree opens a Markdown note. Tree size reflects tracked word additions. Drag horizontally to rotate and use the zoom or reset controls. On devices without WebGL 2 the same notes are accessible in a list. No 3D assets are downloaded.
+
+Use the secret garden command for focus sessions, with a longer break every fourth session. The weekly suggestions and cleanup tools are previews without billing. The latter can append a link or move a note to Archives Ink Garden only after confirmation. Other vault sync tools may propagate these edits. Annual HTML exports include only the selected names.
+
+## Features
 
 - Select an annual recap, see your busiest hours and open your most edited notes. Hourly counts begin with new edits. Month comparisons cover the previous month up to the same day or the full previous month for completed months. Vault sizes use daily Markdown metadata samples. Reading time is an on-demand estimate at 220 words per minute.
-- Open a plant to visit its note. Filter by folder and page through plots of 16. Daily and weekly goals grant XP based on your current goal settings. Levels unlock decorations. Pomodoro alternates 25 minutes of focus and five minutes of rest. Start each segment manually.
+- Open a plant to visit its note. Filter by folder and page through plots of 16. Daily and weekly goals grant XP based on your current goal settings. Pomodoro alternates 25 minutes of focus and five minutes of rest. Start each segment manually.
 - Drag the dotted handles to reorder panels or use the arrows in preferences. Choose a theme and optionally open the dashboard at launch. A fenced ink-garden code block with today, week or month on its own line renders a snapshot when Obsidian renders the note.
 - Explore notes compares local vocabulary, finds matching text after trimming and normalizing line endings, and lists notes without incoming or outgoing Markdown links. The daily suggestion uses files untouched for 30 days. No links or tags are inserted. On desktop, the optional Ollama button lists models on localhost. A second click submits only the displayed keywords to the selected local model.
 - The GitHub timeline shows up to 50 commits at or before the selected date. Restore creates a separate dated folder of supported files at that commit, respecting the current exclusions. It never rewinds the active vault. Check the completion count. An interrupted restore leaves partial copies. Ink Garden excludes its restore and safety folders from transfers. Other sync plugins may have different rules.

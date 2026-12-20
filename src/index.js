@@ -80,7 +80,13 @@ module.exports = class Garden extends Plugin {
       editorCallback: (_, view) => this.history(view.file.path),
     });
     this.addSettingTab(new Settings(this.app, this));
-    const { tick, embed } = require("./garden");
+    const { embed } = require("./garden");
+    const { tick, retreat } = require("./focus");
+    this.addCommand({
+      id: "secret-garden",
+      name: t("Secret garden", "Jardin secret"),
+      callback: () => retreat(this),
+    });
     this.registerMarkdownCodeBlockProcessor("ink-garden", (s, el) =>
       embed(this, s, el),
     );
@@ -149,6 +155,8 @@ module.exports = class Garden extends Plugin {
   }
   onunload() {
     this.stopped = true;
+    for (const leaf of this.app.workspace.getLeavesOfType(TYPE))
+      leaf.view.clearOrchard?.();
     if (this.timer) {
       clearTimeout(this.timer);
       this.save();

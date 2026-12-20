@@ -1,13 +1,13 @@
 {
   "name": "ink-garden",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Writing analytics and selective GitHub backups for Obsidian",
   "main": "main.js",
   "directories": {
     "test": "tests"
   },
   "scripts": {
-    "build": "esbuild src/index.js --bundle --platform=browser --format=cjs --target=es2022 --external:obsidian --external:@codemirror/view --external:fs --external:os --external:child_process --outfile=main.js",
+    "build": "node build.cjs",
     "test": "node --test tests/*.cjs"
   },
   "repository": {
@@ -25,7 +25,8 @@
   "dependencies": {
     "@noble/hashes": "^2.5.1",
     "buffer": "^6.0.3",
-    "diff": "^9.0.0"
+    "diff": "^9.0.0",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

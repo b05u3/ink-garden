@@ -128,7 +128,9 @@ async function run() {
     await view.onOpen();
     assert(root.querySelector(".ig-cell"));
     if (view.mini) continue;
-    assert(root.querySelector(".ig-scene button"));
+    assert(root.querySelector(".ig-scene canvas"));
+    assert(root.querySelector(".ig-trees button"));
+    assert(!root.querySelector(".ig-butterfly"));
     assert.equal(
       root.querySelectorAll(".ig-panels>.ig-panel").length,
       Object.keys(p.data.order).length,

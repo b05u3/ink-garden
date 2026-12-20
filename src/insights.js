@@ -77,16 +77,102 @@ function annual(p, year) {
     const s = summarize(p.data, start, end),
       r = records(Object.fromEntries(s.series), end);
     const { rank } = aggregate(p.data, s.series);
-    el.createEl("h2", { text: fmt(s.total) + t(" words", " mots") });
-    for (const [name, value] of [
-      [t("Active days", "Jours actifs"), s.active],
-      [t("Longest streak", "Meilleure série"), r.longest],
-      [t("Best month", "Meilleur mois"), r.month.join(" · ")],
-      [t("Best day", "Meilleur jour"), r.best.join(" · ")],
-      [t("Top note", "Note la plus travaillée"), rank[0]?.join(" · ") || "—"],
-    ])
-      el.createEl("p", { text: name + " · " + value });
-    renderStats(p, el, s);
+    const seasons = [0, 0, 0, 0],
+      tags = new Map();
+    for (const [k, n] of s.series)
+      seasons[Math.floor((+k.slice(5, 7) % 12) / 3)] += n;
+    for (const [path, n] of rank) {
+      const file = p.app.vault.getFileByPath(path);
+      if (!file) continue;
+      const c = p.app.metadataCache.getFileCache(file),
+        front = c?.frontmatter?.tags || [];
+      for (const tag of new Set(
+        [
+          ...(c?.tags || []).map((x) => x.tag),
+          ...(Array.isArray(front) ? front : [front]),
+        ].map((x) => String(x).replace(/^#/, "")),
+      ))
+        tags.set(tag, (tags.get(tag) || 0) + n);
+    }
+    const preview = el.createDiv("ig-night"),
+      options = el.createEl("details"),
+      items = [];
+    options.createEl("summary", {
+      text: t("Reveal selected names", "Choisir les noms à révéler"),
+    });
+    for (const [label, list] of [
+      [t("Topics", "Sujets"), [...tags].sort((a, b) => b[1] - a[1])],
+      [t("Projects", "Projets"), s.folders],
+      [t("Notes", "Notes"), rank],
+    ]) {
+      for (const [name, n] of list.slice(0, 5)) {
+        const text = label + " · " + name + " · " + fmt(n);
+        const check = require("./ui").field(options, text, false, "checkbox");
+        check.onchange = draw;
+        items.push({ check, text });
+      }
+    }
+    function draw() {
+      preview.empty();
+      preview.createEl("strong", {
+        text:
+          t("My year in Obsidian", "Mon année dans Obsidian") + " · " + year,
+      });
+      preview.createEl("p", {
+        text:
+          fmt(s.total) +
+          t(" words · ", " mots · ") +
+          s.active +
+          t(" active days", " jours actifs"),
+      });
+      seasons.forEach((n, i) =>
+        preview.createEl("p", {
+          text:
+            ["🌲", "🌸", "🌳", "🍁"][i].repeat(
+              1 + Math.ceil((3 * n) / Math.max(1, ...seasons)),
+            ) +
+            " " +
+            t(
+              ["Winter", "Spring", "Summer", "Autumn"],
+              ["Hiver", "Printemps", "Été", "Automne"],
+            )[i] +
+            " · " +
+            fmt(n),
+        }),
+      );
+      preview.createEl("p", {
+        text: t("Best streak", "Meilleure série") + " · " + r.longest,
+      });
+      for (const x of items)
+        if (x.check.checked) preview.createEl("p", { text: x.text });
+    }
+    draw();
+    el.createEl("p", {
+      text: t(
+        "Only the preview is exported. Topics use current tags, projects use folders.",
+        "Seul l’aperçu est exporté. Les sujets viennent des tags et les projets des dossiers.",
+      ),
+    });
+    button(el, t("Copy", "Copier"), () =>
+      navigator.clipboard.writeText(preview.innerText),
+    );
+    button(
+      el,
+      t("Export HTML", "Exporter en HTML"),
+      () => {
+        const html =
+          '<!doctype html><meta charset="utf-8"><title>Ink Garden</title><style>body{background:#102620;color:#f5efd1;font:22px Georgia;text-align:center;padding:40px;overflow-wrap:anywhere}strong{font-size:32px}</style>' +
+          preview.outerHTML;
+        const link = document.createElement("a");
+        link.download = "Ink-Garden-" + year + ".html";
+        link.href = URL.createObjectURL(
+          new Blob([html], { type: "text/html" }),
+        );
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+      },
+      true,
+    );
   });
 }
 function snapshots(p) {

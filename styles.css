@@ -328,17 +328,6 @@
 .ig-bars div:hover {
   filter: brightness(1.25);
 }
-.ig-plants {
-  display: flex;
-  gap: 5px;
-  flex-wrap: wrap;
-  font-size: 23px;
-  margin: 16px 0;
-}
-.ig-locked {
-  filter: grayscale(1);
-  opacity: 0.28;
-}
 .ig-mini .ig-panels {
   display: block;
 }
@@ -478,81 +467,91 @@
   border-radius: 16px;
   color: var(--text-muted);
 }
+.ig-panel.ig-garden {
+  grid-column: 1/-1;
+}
 .ig-forest .ig-row {
-  margin-top: 12px;
+  margin: 12px 0;
 }
 .ig-forest select {
-  max-width: 48%;
+  max-width: 60%;
+  margin-right: auto;
 }
 .ig-scene {
   position: relative;
-  height: 220px;
   overflow: hidden;
-  border-radius: 12px;
-  margin: 12px 0;
-  background: linear-gradient(180deg, var(--background-secondary), transparent);
-  --grass: #669456;
-}
-.ig-season-0 {
-  --grass: #91b6bd;
-}
-.ig-season-1 {
-  --grass: #88b862;
-}
-.ig-season-3 {
-  --grass: #bf893f;
-}
-.ig-scene button {
-  position: absolute;
+  border-radius: 16px;
   isolation: isolate;
-  background: none !important;
-  box-shadow: none !important;
-  transform: translate(-50%, -50%);
-  width: 22%;
-  height: 44px;
-  padding: 0 0 16px;
+  background: #779654;
+  aspect-ratio: 1.55;
+  max-height: 620px;
 }
-.ig-scene button:before {
-  content: "";
+.ig-scene canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+  touch-action: pan-y;
+}
+.ig-scene canvas:active {
+  cursor: grabbing;
+}
+.ig-camera {
   position: absolute;
-  inset: 2px 0 -3px;
-  background: var(--grass);
-  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
-  z-index: -1;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  gap: 2px;
+  border-radius: 13px;
+  padding: 4px;
+  background: #102e27dc;
+  box-shadow: 0 3px 14px #183e3126;
 }
-.ig-scene button:hover {
-  translate: 0 -4px;
-  filter: brightness(1.2);
+.ig-camera button {
+  width: 34px;
+  height: 34px;
+  font: 20px system-ui;
+  color: #fff;
+  background: none;
+  box-shadow: none;
+  padding: 0;
+  border-radius: 9px;
 }
-.ig-rain:after {
-  content: "";
-  position: absolute;
-  inset: -40px 0;
-  pointer-events: none;
-  z-index: 10;
-  background: repeating-linear-gradient(
-    105deg,
-    transparent 0 22px,
-    #8dbcf533 23px 24px
-  );
-  mask-image: repeating-linear-gradient(transparent 0 26px, black 27px 32px);
-  animation: ig-fall 1.4s linear infinite;
+.ig-camera button:hover,
+.ig-camera button:focus-visible {
+  background: #ffffff33;
 }
-.ig-butterfly {
-  position: absolute;
-  top: 15%;
-  left: 77%;
-  animation: ig-fall 2s alternate infinite;
+.ig-tree-info {
+  margin-top: 12px;
+  color: var(--text-normal);
+  min-height: 1.6em;
 }
-@keyframes ig-fall {
-  to {
-    transform: translateY(32px);
+.ig-trees summary {
+  cursor: pointer;
+  padding: 6px 0;
+}
+.ig-trees button {
+  display: block;
+  width: 100%;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+  padding: 9px;
+  justify-content: start;
+  margin-bottom: 4px;
+}
+@container (max-width:540px) {
+  .ig-scene {
+    aspect-ratio: 0.96;
   }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ig-rain:after,
-  .ig-butterfly {
-    animation: none;
+  .ig-camera {
+    right: 50%;
+    transform: translateX(50%);
+    bottom: 6px;
+  }
+  .ig-forest select {
+    max-width: 100%;
   }
 }
 .ig-modal .ig-note-link {
@@ -579,4 +578,121 @@
   margin-bottom: 16px;
   resize: vertical;
   font: 12px var(--font-monospace);
+}
+.ig-pro {
+  margin: 14px 0;
+}
+.ig-review-wide {
+  width: min(980px, 94vw);
+}
+.ig-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(255px, 100%), 1fr));
+  gap: 12px;
+}
+.ig-pair > div {
+  min-width: 0;
+}
+.ig-pair pre,
+.ig-review-wide pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 36vh;
+  overflow: auto;
+  background: var(--background-secondary);
+  padding: 12px;
+  border-radius: 10px;
+}
+.ig-modal .ig-pair button,
+.ig-modal .ig-panel button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.ig-root {
+  background:
+    radial-gradient(ellipse at 85% 4%, #e2b6541c, transparent 34%),
+    linear-gradient(150deg, #438a6921, transparent 60%),
+    var(--background-primary);
+}
+.ig-box .ig-panel,
+.ig-modal .ig-panel {
+  border-radius: 24px 24px 24px 7px;
+  border-color: color-mix(in srgb, var(--ink, #598969) 28%, transparent);
+  background:
+    linear-gradient(145deg, #76a8620d, transparent), var(--background-primary);
+  box-shadow: 0 6px 22px #1224150b;
+}
+.ig-box > .ig-row:first-child,
+.ig-night {
+  background:
+    radial-gradient(ellipse at 18% 118%, #376c53 0 29%, transparent 30%),
+    radial-gradient(ellipse at 82% 130%, #235649 0 40%, transparent 41%),
+    radial-gradient(circle at 54% 26%, #37575e, #101e32 80%);
+  padding: 24px 16px 38px;
+  border-radius: 22px;
+  color: #edfae4;
+}
+.ig-box > .ig-row:first-child h2,
+.ig-night {
+  color: #fff4c4;
+  font-family: Georgia, serif;
+}
+.ig-box .ig-panel h3:before {
+  content: "🌿  ";
+}
+.ig-box .ig-github h3:before {
+  content: "🪵  ";
+}
+.ig-box .ig-hours h3:before {
+  content: "🌤️  ";
+}
+.ig-box .ig-timer h3:before {
+  content: "🌙  ";
+}
+.ig-box .ig-records h3:before {
+  content: "🌻  ";
+}
+.ig-box .ig-calendar .ig-cell:not(.ig-0) {
+  border-radius: 55% 8px 55% 8px;
+}
+.ig-box .ig-bars div {
+  border-radius: 15px 3px 2px 2px;
+}
+.ig-box .ig-stats strong {
+  font-family: Georgia, serif;
+}
+.ig-night {
+  text-align: center;
+  background-color: #172f39;
+}
+.ig-moon {
+  display: grid;
+  place-items: center;
+  margin: 15px auto;
+  width: min(156px, 84%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, #172f39 93%, transparent 94%),
+    conic-gradient(#c9f8ae var(--arc), #ffffff24 0);
+  box-shadow: 0 0 35px #c9ffa329;
+  font:
+    34px Georgia,
+    serif;
+  font-variant-numeric: tabular-nums;
+}
+.ig-bed {
+  font-size: 23px;
+  margin: 10px 0;
+}
+.ig-focus-controls {
+  justify-content: center;
+  margin: 15px 0;
+}
+.ig-modal {
+  --interactive-accent: #337658;
+}
+.ig-modal h4:before {
+  content: "❧ ";
+  color: #6b9964;
 }
