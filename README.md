@@ -21,3 +21,7 @@ The full edition and Free have different plugin IDs and separate settings. Free 
 ## Development
 
 Use Node.js 22 or later. Run `npm ci`, then `npm test` (which builds and tests the production bundle). Run `npm run build` to regenerate the release bundle. Three.js is bundled with its license notice.
+
+## License
+
+This standalone Free edition is available under the [MIT License](LICENSE). That license does not apply to the separately distributed full edition. Bundled third-party notices are included in the release build.
