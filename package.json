@@ -1,6 +1,6 @@
 {
   "name": "ink-garden",
-  "version": "2.1.0",
+  "version": "3.0.0",
   "description": "Writing analytics and selective GitHub backups for Obsidian",
   "main": "main.js",
   "directories": {

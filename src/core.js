@@ -76,6 +76,9 @@ function logEdit(data, path, n, time = Date.now()) {
     record = (data.activity[k] ??= { files: {}, sessions: [] });
   data.days[k] = (data.days[k] || 0) + n;
   record.files[path] = (record.files[path] || 0) + n;
+  const hour = new Date(time).getHours();
+  record.hours ??= {};
+  record.hours[hour] = (record.hours[hour] || 0) + n;
   const prev = record.sessions.at(-1);
   if (prev && time >= prev.end && time - prev.end <= 120000) {
     prev.end = time;

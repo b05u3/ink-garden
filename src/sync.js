@@ -27,6 +27,7 @@ function key(target) {
 }
 function eligible(p, path) {
   return (
+    !/^Ink Garden (Restore|Safety) \d+\//i.test(path) &&
     safePath(path, p.data) &&
     !path.toLowerCase().startsWith(p.app.vault.configDir.toLowerCase() + "/")
   );
@@ -112,8 +113,13 @@ async function read(p, path) {
 }
 async function upload(p, state, rows, message, automatic = false) {
   validate(p, state);
+  const extras =
+    automatic && allowed(p.data, state)
+      ? require("./report").reportBatch(p.data, state)
+      : [];
+  if (automatic && !rows.length && !extras.length) return;
   if (
-    !rows.length ||
+    (!rows.length && !extras.length) ||
     rows.length > 500 ||
     rows.reduce((n, r) => n + r.size, 0) > limit
   )
@@ -132,11 +138,21 @@ async function upload(p, state, rows, message, automatic = false) {
   }
   validate(p, state);
   if (automatic && !allowed(p.data, state)) throw changed();
+  if (
+    batch.length + extras.length <= 500 &&
+    [...batch, ...extras].reduce((n, r) => n + r.bytes.length, 0) <= limit
+  )
+    batch.push(...extras);
   const url = await push(state.target, batch, message, p.data.user, () => {
     validate(p, state);
+    if (
+      extras.length &&
+      (!p.data.statsExport || p.data.statsScope !== state.config)
+    )
+      throw changed();
     if (automatic && !allowed(p.data, state)) throw changed();
   });
-  for (const r of rows) state.bases[r.path] = r.sha;
+  for (const r of batch) state.bases[r.path] = blob(r.bytes);
   p.data.last = {
     url,
     repo: p.data.repo,
@@ -146,7 +162,7 @@ async function upload(p, state, rows, message, automatic = false) {
   p.changes = null;
   await p.save();
   p.refresh();
-  new Notice(t("Backed up files: ", "Fichiers sauvegardés : ") + rows.length);
+  new Notice(t("Backed up files: ", "Fichiers sauvegardés : ") + batch.length);
 }
 function allowed(d, s) {
   return !!(
@@ -169,7 +185,40 @@ async function auto(p) {
   const rows = s.rows.filter(
     (r) => r.kind === "local" || (r.kind === "new" && p.data.autoNew),
   );
-  if (rows.length)
+  if (p.data.receive && p.data.receiveScope === identity(p.data)) {
+    const folder = "Ink Garden Safety " + Date.now();
+    for (const r of s.rows.filter(
+      (r) =>
+        r.kind === "remote" &&
+        r.sha &&
+        r.sha === s.bases[r.path] &&
+        /\.md$/i.test(r.path),
+    )) {
+      validate(p, s);
+      if (
+        !allowed(p.data, s) ||
+        !p.data.receive ||
+        p.app.workspace
+          .getLeavesOfType("markdown")
+          .some((l) => l.view.file?.path === r.path)
+      )
+        continue;
+      const bytes = await fetchBlob(s.target, r.remote);
+      const before = await read(p, r.path);
+      if (!before || blob(before) !== r.sha) throw changed();
+      await require("./timeline").createCopy(p, folder, r.path, before);
+      if (
+        !allowed(p.data, s) ||
+        !p.data.receive ||
+        p.app.workspace
+          .getLeavesOfType("markdown")
+          .some((l) => l.view.file?.path === r.path)
+      )
+        throw changed();
+      await applyRemote(p, s, r, bytes, false, false, true);
+    }
+  }
+  if (rows.length || p.data.statsExport)
     await upload(p, s, rows, "Ink Garden · " + new Date().toISOString(), true);
   if (s.rows.some((r) => ["conflict", "deleted"].includes(r.kind)))
     new Notice(
@@ -195,6 +244,7 @@ async function applyRemote(
   bytes,
   copy = false,
   historical = false,
+  automatic = false,
 ) {
   validate(p, state);
   const v = p.app.vault,
@@ -211,6 +261,17 @@ async function applyRemote(
       ignoreBOM: true,
     }).decode(bytes);
     await v.process(v.getFileByPath(path), (current) => {
+      validate(p, state);
+      if (
+        automatic &&
+        (!allowed(p.data, state) ||
+          !p.data.receive ||
+          p.data.receiveScope !== state.config ||
+          p.app.workspace
+            .getLeavesOfType("markdown")
+            .some((l) => l.view.file?.path === path))
+      )
+        throw changed();
       if (blob(Buffer.from(current)) !== row.sha) throw changed();
       return content;
     });
@@ -478,6 +539,8 @@ function review(p, file, pull = false) {
   );
 }
 module.exports = {
+  eligible,
+  fetchBlob,
   identity,
   key,
   scan,

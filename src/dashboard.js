@@ -11,6 +11,12 @@ const {
 const { button, dialog, t, date, picker, field } = require("./ui");
 const { account, settings, titles } = require("./settings");
 const { scan } = require("./sync");
+const {
+  renderStats,
+  annual,
+  vaultPanel,
+  previousMonth,
+} = require("./insights");
 function detail(p, k) {
   dialog(p, date(parse(k)), (el) => {
     const r = p.data.activity[k],
@@ -91,6 +97,7 @@ class Dashboard extends ItemView {
     root.addClass("ig-root");
     const box = root.createDiv(this.mini ? "ig-box ig-mini" : "ig-box");
     box.style.setProperty("--ink", d.color);
+    box.addClass("ig-theme-" + (d.theme || "native"));
     const head = box.createDiv("ig-row");
     setIcon(head.createSpan("ig-icon"), "sprout");
     head.createEl("h2", { text: "Ink Garden" });
@@ -207,6 +214,29 @@ class Dashboard extends ItemView {
       ? ["calendar", "github"]
       : d.order.filter((x) => !d.hidden.includes(x))) {
       const el = panels.createDiv("ig-panel ig-" + id);
+      if (!this.mini) {
+        const grip = el.createSpan({ text: "⠿", cls: "ig-grip" });
+        grip.title = t("Drag panel", "Déplacer le panneau");
+        grip.draggable = true;
+        grip.ondragstart = (e) =>
+          e.dataTransfer.setData("application/x-ink-panel", id);
+        el.ondragover = (e) => {
+          if (
+            Array.from(e.dataTransfer.types).includes("application/x-ink-panel")
+          )
+            e.preventDefault();
+        };
+        el.ondrop = (e) => {
+          const from = e.dataTransfer.getData("application/x-ink-panel");
+          if (!d.order.includes(from) || from === id) return;
+          e.preventDefault();
+          const i = d.order.indexOf(id);
+          d.order.splice(d.order.indexOf(from), 1);
+          d.order.splice(i, 0, from);
+          p.save();
+          this.draw();
+        };
+      }
       if (id !== "calendar") el.createEl("h3", { text: titles()[id] });
       if (id === "calendar") {
         const wrap = el.createDiv("ig-scroll"),
@@ -333,14 +363,16 @@ class Dashboard extends ItemView {
             this.draw();
           };
         }
-        const prev = summarize(
-          d,
-          shift(start, -s.series.length),
-          shift(start, -1),
-        ).total;
+        const range =
+          this.period === "month"
+            ? previousMonth(start, end > today ? today : end)
+            : [shift(start, -s.series.length), shift(start, -1)];
+        const prev = summarize(d, ...range).total;
         el.createEl("small", {
           text:
-            t("Previous period", "Période précédente") +
+            date(range[0]) +
+            " – " +
+            date(range[1]) +
             " · " +
             fmt(prev) +
             " (" +
@@ -349,6 +381,12 @@ class Dashboard extends ItemView {
             ")",
         });
       }
+      if (id === "hours") renderStats(p, el, s);
+      if (id === "vault") vaultPanel(p, el);
+      if (id === "vault")
+        button(el, t("Explore notes", "Explorer les notes"), () =>
+          require("./explore").explore(p),
+        );
       if (id === "folders") {
         for (const [name, n] of s.folders) meter(el, name, n, s.total);
         if (s.unknown)
@@ -356,6 +394,11 @@ class Dashboard extends ItemView {
         if (!s.total) el.createSpan({ text: "—" });
       }
       if (id === "records") {
+        button(
+          el,
+          t("Year in review", "Bilan annuel") + " · " + start.getFullYear(),
+          () => annual(p, start.getFullYear()),
+        );
         for (const [l, v] of [
           [t("Current streak", "Série actuelle"), rec.streak],
           [t("Longest streak", "Meilleure série"), rec.longest],
@@ -368,6 +411,7 @@ class Dashboard extends ItemView {
         }
       }
       if (id === "garden") {
+        require("./garden").garden(p, el, this);
         const plants = el.createDiv("ig-plants");
         const milestones = [
           [1, "🌱"],
@@ -396,7 +440,13 @@ class Dashboard extends ItemView {
             text: t("🏅 Seven-day streak", "🏅 Série de sept jours"),
           });
       }
+      if (id === "timer") this.updateClock = require("./garden").timer(p, el);
       if (id === "github") {
+        button(
+          el,
+          t("Generate README & badge", "Générer le README et le badge"),
+          () => require("./report").preview(p),
+        );
         const line = el.createDiv("ig-row");
         if (d.repo) {
           line.createSpan({
@@ -406,6 +456,9 @@ class Dashboard extends ItemView {
           });
           button(line, t("Check", "Vérifier"), () => p.lock(() => scan(p)));
           button(line, t("Pull", "Récupérer"), () => p.review(null, true));
+          button(line, t("Timeline", "Chronologie"), () =>
+            require("./timeline").timeline(p),
+          );
           button(
             line,
             t("Review & push", "Vérifier et envoyer"),

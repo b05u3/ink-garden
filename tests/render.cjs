@@ -67,8 +67,23 @@ async function run() {
   const leaf = {},
     views = {};
   p.app = {
-    workspace: { getLeavesOfType: () => [], onLayoutReady() {} },
+    workspace: {
+      getLeavesOfType: () => [],
+      onLayoutReady(fn) {
+        fn();
+      },
+    },
     vault: {
+      on() {
+        return {};
+      },
+      getMarkdownFiles: () => [
+        {
+          path: "Fiction/a.md",
+          parent: { path: "Fiction" },
+          stat: { size: 100 },
+        },
+      ],
       adapter: {
         exists() {
           throw Error("unexpected lookup");
@@ -87,6 +102,13 @@ async function run() {
     registerView: (k, f) => (views[k] = f),
     registerInterval: (id) => win.clearInterval(id),
     registerEditorExtension() {},
+    registerEvent() {},
+    addStatusBarItem() {
+      return doc.createElement("span");
+    },
+    registerMarkdownCodeBlockProcessor(id, render) {
+      this.embed = render;
+    },
     addRibbonIcon() {},
     addCommand() {},
     addSettingTab(tab) {
@@ -95,14 +117,22 @@ async function run() {
     saveData: async () => {},
   });
   await p.onload();
+  const embedded = doc.createElement("div");
+  p.embed("month", embedded);
+  assert(embedded.querySelector(".ig-cell"));
   assert.equal(p.data.seeded, undefined);
+  assert.equal(Object.values(p.data.sizes)[0].bytes, 100);
   for (const key of Object.keys(views)) {
     const view = views[key](leaf),
       root = (view.contentEl = doc.createElement("div"));
     await view.onOpen();
     assert(root.querySelector(".ig-cell"));
     if (view.mini) continue;
-    assert.equal(root.querySelectorAll(".ig-panels>.ig-panel").length, 7);
+    assert(root.querySelector(".ig-scene button"));
+    assert.equal(
+      root.querySelectorAll(".ig-panels>.ig-panel").length,
+      Object.keys(p.data.order).length,
+    );
     for (const period of [
       "week",
       "today",
@@ -164,6 +194,12 @@ async function run() {
   await wait();
   assert.equal(p.data.goal, 720);
   assert.equal(reads, 1);
+  p.onunload();
+  mock.Platform.isDesktopApp = true;
+  await p.onload();
+  assert(p.status.textContent.includes("🌱"));
+  assert.equal(reads, 1);
+  p.onunload();
   win.close();
 }
 run().catch((e) => {

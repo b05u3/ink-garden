@@ -35,6 +35,8 @@ module.exports = class Garden extends Plugin {
       await this.loadData(),
     );
     language(this.data.lang);
+    for (const id of Object.keys(titles()))
+      if (!this.data.order.includes(id)) this.data.order.push(id);
     this.pending = Promise.resolve();
     this.dirty = new Set();
     this.changes = null;
@@ -44,6 +46,15 @@ module.exports = class Garden extends Plugin {
     this.addRibbonIcon("sprout", "Ink Garden", () => this.show());
     for (const [id, name, callback] of [
       ["open", t("Writing calendar", "Calendrier"), () => this.show()],
+      [
+        "explore",
+        t("Explore notes", "Explorer les notes"),
+        () =>
+          require("./explore").explore(
+            this,
+            this.app.workspace.getActiveFile(),
+          ),
+      ],
       ["sidebar", t("Sidebar widget", "Widget latéral"), () => this.show(true)],
       ["github", t("Manage GitHub", "Gérer GitHub"), () => account(this)],
       [
@@ -69,6 +80,11 @@ module.exports = class Garden extends Plugin {
       editorCallback: (_, view) => this.history(view.file.path),
     });
     this.addSettingTab(new Settings(this.app, this));
+    const { tick, embed } = require("./garden");
+    this.registerMarkdownCodeBlockProcessor("ink-garden", (s, el) =>
+      embed(this, s, el),
+    );
+    this.registerInterval(window.setInterval(() => tick(this), 1000));
     if (Platform.isDesktopApp) {
       this.status = this.addStatusBarItem();
       this.status.addClass("mod-clickable");
@@ -105,6 +121,21 @@ module.exports = class Garden extends Plugin {
       }),
     );
     this.app.workspace.onLayoutReady(() => {
+      if (this.stopped) return;
+      if (this.data.home) this.show();
+      const measure = () => {
+        if (!this.stopped) {
+          require("./insights").snapshots(this);
+          this.save();
+          this.refresh();
+        }
+      };
+      measure();
+      this.registerInterval(
+        window.setInterval(() => {
+          if (!this.data.sizes?.[day(new Date())]) measure();
+        }, 60000),
+      );
       for (const event of ["create", "modify", "rename", "delete"])
         this.registerEvent(
           this.app.vault.on(event, (f) => {

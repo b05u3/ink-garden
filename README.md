@@ -1,4 +1,14 @@
-# Ink Garden 2.1
+# Ink Garden 3.0
+
+## New in 3.0
+
+- Select an annual recap, see your busiest hours and open your most edited notes. Hourly counts begin with new edits. Month comparisons cover the previous month up to the same day or the full previous month for completed months. Vault sizes use daily Markdown metadata samples. Reading time is an on-demand estimate at 220 words per minute.
+- Open a plant to visit its note. Filter by folder and page through plots of 16. Daily and weekly goals grant XP based on your current goal settings. Levels unlock decorations. Pomodoro alternates 25 minutes of focus and five minutes of rest. Start each segment manually.
+- Drag the dotted handles to reorder panels or use the arrows in preferences. Choose a theme and optionally open the dashboard at launch. A fenced ink-garden code block with today, week or month on its own line renders a snapshot when Obsidian renders the note.
+- Explore notes compares local vocabulary, finds matching text after trimming and normalizing line endings, and lists notes without incoming or outgoing Markdown links. The daily suggestion uses files untouched for 30 days. No links or tags are inserted. On desktop, the optional Ollama button lists models on localhost. A second click submits only the displayed keywords to the selected local model.
+- The GitHub timeline shows up to 50 commits at or before the selected date. Restore creates a separate dated folder of supported files at that commit, respecting the current exclusions. It never rewinds the active vault. Check the completion count. An interrupted restore leaves partial copies. Ink Garden excludes its restore and safety folders from transfers. Other sync plugins may have different rules.
+- Switch saved destinations in preferences. Switching disables automatic transfers. Optional incoming sync runs on the private backup schedule, only for previously matched, closed Markdown notes that are unchanged locally. A local safety copy is required before replacement. New remote files, conflicts, deletions and binary replacements still require review.
+- Generate a README and SVG badge from aggregate totals locally. Optional private scheduled updates write only the two generated files under .ink-garden-stats/ on the selected private branch. Unmanaged edits stop the export. No hosted badge service or public publication is enabled.
 
 A private Obsidian plugin for writing analytics and selective GitHub backups. Requires Obsidian 1.11.4 or newer. English and French are available in preferences.
 
@@ -19,7 +29,7 @@ The source plugins are never modified. Repeating an import does not add the same
 
 - Select a day to see notes, word additions and sessions. The tracker counts positive word additions in Markdown editors, including pastes. Moves, undo, redo and deleted words do not add words. Earlier daily totals survive the upgrade. Per-note details and active time begin with version 2.0. Paths reflect the name at the time of writing.
 - Session time estimates the interval between word additions no more than two minutes apart. A single event adds zero minutes. Sessions split at local midnight.
-- Navigate days, weeks and months or choose rolling periods, a calendar year or a custom range of up to ten years. Click a chart bar to drill down. The comparison uses the preceding equal number of days. Folder totals use the top-level folder.
+- Navigate days, weeks and months or choose rolling periods, a calendar year or a custom range of up to ten years. Click a chart bar to drill down. Outside month view the comparison uses the preceding equal number of days. Folder totals use the top-level folder.
 - Goals use the current day, week and month. Records, streaks and the growing garden use lifetime totals. Hover over plants to see unlock thresholds.
 - Use the gear to change goals, the heatmap color and three ascending intensity percentages, or hide and reorder panels. Open the sidebar widget from the command palette.
 

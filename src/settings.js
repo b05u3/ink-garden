@@ -60,11 +60,28 @@ function account(p) {
           await inspect(api, r.full_name, login, chosen);
           if (secret)
             p.app.secretStorage.setSecret("ink-garden-github", secret);
+          d.destinations ??= [];
+          for (const [repo, branch, user] of [
+            [d.repo, d.branch, d.user],
+            [r.full_name, chosen, login],
+          ]) {
+            if (
+              repo &&
+              user === login &&
+              !d.destinations.some(
+                (x) =>
+                  x.repo === repo && x.branch === branch && x.user === user,
+              )
+            )
+              d.destinations.push({ repo, branch, user });
+          }
           Object.assign(d, {
             repo: r.full_name,
             user: login,
             auth: mode,
             branch: chosen,
+            receive: false,
+            statsExport: false,
             interval: 0,
           });
           p.changes = null;
@@ -165,7 +182,14 @@ function account(p) {
     );
     if (d.repo)
       button(el, t("Disconnect", "Déconnecter"), async () => {
-        Object.assign(d, { user: "", repo: "", interval: 0, branch: "" });
+        Object.assign(d, {
+          user: "",
+          repo: "",
+          interval: 0,
+          branch: "",
+          receive: false,
+          statsExport: false,
+        });
         delete d.last;
         if (p.app.secretStorage.getSecret("ink-garden-github"))
           p.app.secretStorage.setSecret("ink-garden-github", "");
@@ -180,9 +204,12 @@ const titles = () => ({
   calendar: t("Calendar", "Calendrier"),
   goals: t("Goals", "Objectifs"),
   chart: t("Writing trend", "Évolution"),
+  hours: t("Writing hours", "Heures d’écriture"),
+  vault: t("Markdown vault", "Coffre Markdown"),
   folders: t("Folders", "Dossiers"),
   records: t("Records", "Records"),
   garden: t("Garden", "Jardin"),
+  timer: t("Pomodoro", "Pomodoro"),
   github: "GitHub",
 });
 function settings(p, el) {
@@ -264,6 +291,27 @@ function settings(p, el) {
     return d.levels;
   });
   el.createEl("h3", { text: t("Layout", "Disposition") });
+  change(
+    field(el, t("Open on startup", "Ouvrir au démarrage"), d.home, "checkbox"),
+    "home",
+    (e) => e.checked,
+  );
+  picker(
+    el,
+    [
+      ["native", "Obsidian"],
+      ["github", "GitHub"],
+      ["nord", "Nord"],
+      ["cat", "Catppuccin"],
+      ["amoled", "AMOLED"],
+    ],
+    d.theme || "native",
+    (v) => {
+      d.theme = v;
+      p.save();
+      p.refresh();
+    },
+  );
   for (const [i, k] of d.order.entries()) {
     const line = el.createDiv("ig-row");
     const check = field(line, titles()[k], !d.hidden.includes(k), "checkbox");
@@ -286,6 +334,31 @@ function settings(p, el) {
   }
   el.createEl("h3", { text: "GitHub" });
   button(el, d.repo || t("Connect", "Connecter"), () => account(p));
+  for (const entry of d.destinations || []) {
+    if (entry.user !== d.user) continue;
+    const row = el.createDiv("ig-row");
+    button(row, entry.repo + " / " + (entry.branch || "default"), async () => {
+      if (p.busy) throw Error(t("Busy", "Opération en cours"));
+      await inspect(p.api(), entry.repo, d.user, entry.branch);
+      Object.assign(d, {
+        repo: entry.repo,
+        branch: entry.branch,
+        interval: 0,
+        receive: false,
+        statsExport: false,
+      });
+      p.changes = null;
+      p.dirty.clear();
+      await p.save();
+      p.refresh();
+      settings(p, el);
+    });
+    button(row, t("Forget", "Oublier"), () => {
+      d.destinations = d.destinations.filter((x) => x !== entry);
+      p.save();
+      settings(p, el);
+    });
+  }
   const exclude = field(
     el,
     t(
@@ -326,6 +399,24 @@ function settings(p, el) {
     d.interval,
     () => {},
   );
+  const statsExport = field(
+    el,
+    t(
+      "Refresh aggregate README and badge in .ink-garden-stats/ on the private backup schedule",
+      "Actualiser le README et le badge de statistiques dans .ink-garden-stats/ lors des sauvegardes privées",
+    ),
+    d.statsExport,
+    "checkbox",
+  );
+  const receive = field(
+    el,
+    t(
+      "Also pull unchanged, closed Markdown notes after a local safety copy",
+      "Récupérer aussi les notes Markdown fermées et inchangées après copie de sécurité",
+    ),
+    d.receive,
+    "checkbox",
+  );
   button(
     el,
     t("Apply backup settings", "Appliquer la sauvegarde"),
@@ -356,6 +447,10 @@ function settings(p, el) {
         next: Date.now() + interval * 60000,
       });
       d.scope = identity(d);
+      d.receive = !!interval && receive.checked;
+      d.receiveScope = d.receive ? d.scope : null;
+      d.statsExport = !!interval && statsExport.checked;
+      d.statsScope = d.statsExport ? d.scope : null;
       await p.save();
       p.refresh();
       new Notice(t("Saved", "Enregistré"));

@@ -101,6 +101,9 @@ var require_core = __commonJS({
       const k = day2(new Date(time)), record = data.activity[k] ??= { files: {}, sessions: [] };
       data.days[k] = (data.days[k] || 0) + n;
       record.files[path] = (record.files[path] || 0) + n;
+      const hour = new Date(time).getHours();
+      record.hours ??= {};
+      record.hours[hour] = (record.hours[hour] || 0) + n;
       const prev = record.sessions.at(-1);
       if (prev && time >= prev.end && time - prev.end <= 12e4) {
         prev.end = time;
@@ -5872,6 +5875,214 @@ var require_libcjs = __commonJS({
   }
 });
 
+// src/report.js
+var require_report = __commonJS({
+  "src/report.js"(exports2, module2) {
+    var { records, day: day2 } = require_core();
+    var { dialog, button, t: t2 } = require_ui();
+    var { Buffer: Buffer2 } = require_buffer();
+    var { blob } = require_api();
+    function reportBatch(d, s) {
+      if (!d.statsExport || d.statsScope !== s.config || s.target.visibility !== "private" || !s.target.head)
+        return [];
+      const { md, badge } = report(d.days);
+      const out = [];
+      const root = ".ink-garden-stats";
+      if (s.target.files.has(root) && s.target.files.get(root).type !== "tree")
+        return [];
+      for (const [name, text] of [
+        ["README.md", md],
+        ["ink-garden.svg", badge]
+      ]) {
+        const path = root + "/" + name, bytes = Buffer2.from(text), remote = s.target.files.get(path);
+        if (remote && remote.mode !== "100644") return [];
+        if (remote?.sha === blob(bytes)) continue;
+        if (remote?.sha !== s.bases[path]) return [];
+        out.push({ path, bytes });
+      }
+      return out;
+    }
+    function report(days, now = /* @__PURE__ */ new Date()) {
+      const r = records(days, now);
+      const count = Object.entries(days).filter(
+        ([date, n]) => n > 0 && date <= day2(now)
+      ).length;
+      const number = Number(r.sum) || 0;
+      const badge = '<svg xmlns="http://www.w3.org/2000/svg" width="232" height="28" role="img" aria-label="Ink Garden: ' + number + ' words"><rect width="232" height="28" rx="6" fill="#162a26"/><rect x="106" width="126" height="28" rx="6" fill="#13734b"/><g fill="white" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12"><text x="53" y="18">Ink Garden</text><text x="169" y="18">' + number + " words</text></g></svg>";
+      const md = [
+        "# Ink Garden",
+        "",
+        "![Ink Garden](./ink-garden.svg)",
+        "",
+        "| " + t2("Writing", "\xC9criture") + " | " + day2(now) + " |",
+        "| --- | ---: |",
+        "| " + t2("Words", "Mots") + " | " + number + " |",
+        "| " + t2("Active days", "Jours actifs") + " | " + count + " |",
+        "| " + t2("Current streak", "S\xE9rie actuelle") + " | " + r.streak + " |",
+        "| " + t2("Longest streak", "Meilleure s\xE9rie") + " | " + r.longest + " |",
+        ""
+      ].join("\n");
+      return { md, badge };
+    }
+    function preview(p) {
+      dialog(p, "README \xB7 Ink Garden", (el) => {
+        const { md, badge } = report(p.data.days);
+        el.createEl("p", {
+          text: t2(
+            "Local preview. These totals contain no note names. Copy both files into the same directory to use the badge.",
+            "Aper\xE7u local sans nom de note. Place les deux fichiers dans le m\xEAme dossier pour utiliser le badge."
+          )
+        });
+        for (const [name, content] of [
+          ["README.md", md],
+          ["ink-garden.svg", badge]
+        ]) {
+          const row = el.createDiv("ig-row");
+          row.createEl("strong", { text: name });
+          button(
+            row,
+            t2("Copy", "Copier"),
+            () => navigator.clipboard.writeText(content)
+          );
+          const preview2 = el.createEl("textarea", { cls: "ig-source" });
+          preview2.readOnly = true;
+          preview2.value = content;
+          preview2.rows = name === "README.md" ? 11 : 3;
+        }
+      });
+    }
+    module2.exports = { preview, report, reportBatch };
+  }
+});
+
+// src/timeline.js
+var require_timeline = __commonJS({
+  "src/timeline.js"(exports2, module2) {
+    var { t: t2, button, field, dialog } = require_ui();
+    var { inspect } = require_api();
+    var { identity, fetchBlob, eligible } = require_sync();
+    var { day: day2, parse } = require_core();
+    function entries(p, tree) {
+      if (tree.truncated)
+        throw Error(t2("Incomplete tree", "Arborescence incompl\xE8te"));
+      const paths = /* @__PURE__ */ new Set(), out = [];
+      for (const file of tree.tree) {
+        if (!["100644", "100755"].includes(file.mode) || !eligible(p, file.path))
+          continue;
+        const name = file.path.normalize("NFC").toLowerCase();
+        if (paths.has(name)) throw Error(t2("Duplicate paths", "Chemins en double"));
+        paths.add(name);
+        out.push(file);
+      }
+      return out;
+    }
+    async function createCopy(p, folder, path, bytes) {
+      const v = p.app.vault;
+      if (!eligible(p, path) || !/^Ink Garden (Restore|Safety) [0-9]+$/.test(folder))
+        throw Error("Invalid path");
+      const dest = folder + "/" + path, parts = dest.split("/");
+      parts.pop();
+      let dir = "";
+      for (const part of parts) {
+        dir = dir ? dir + "/" + part : part;
+        if (!v.getAbstractFileByPath(dir)) await v.createFolder(dir);
+      }
+      if (p.stopped || v.getAbstractFileByPath(dest) || await v.adapter.exists(dest))
+        throw Error(t2("Copy cancelled", "Copie annul\xE9e"));
+      await v.createBinary(dest, Uint8Array.from(bytes).buffer);
+    }
+    function timeline(p) {
+      dialog(
+        p,
+        t2("Backup timeline", "Chronologie des sauvegardes"),
+        async (el, modal) => {
+          const d = p.data, config = identity(d), api = p.api(), v = p.app.vault;
+          const target = await inspect(api, d.repo, d.user, d.branch);
+          if (!target.head) throw Error(t2("Empty repository", "D\xE9p\xF4t vide"));
+          const root = "repos/" + target.repo;
+          const until = field(
+            el,
+            t2("At end of day", "En fin de journ\xE9e"),
+            day2(/* @__PURE__ */ new Date()),
+            "date"
+          );
+          const list = el.createDiv("ig-timeline"), preview = el.createDiv();
+          let generation = 0, closed = false;
+          modal.onClose = () => {
+            closed = true;
+          };
+          async function load() {
+            const id = ++generation;
+            list.empty();
+            preview.empty();
+            const date = parse(until.value);
+            date.setHours(23, 59, 59, 999);
+            const commits = await api(
+              root + "/commits?sha=" + target.head + "&per_page=50&until=" + encodeURIComponent(date.toISOString())
+            );
+            if (id !== generation) return;
+            if (!commits.length)
+              list.setText(t2("No earlier commits", "Aucune version ant\xE9rieure"));
+            for (const commit of commits)
+              button(
+                list,
+                new Date(commit.commit.committer.date).toLocaleString() + " \xB7 " + commit.commit.message.split("\n")[0],
+                async () => {
+                  const selected = ++generation;
+                  preview.empty();
+                  const tree = await api(
+                    root + "/git/trees/" + commit.sha + "?recursive=1"
+                  );
+                  if (selected !== generation) return;
+                  const files = entries(p, tree);
+                  const folder = "Ink Garden Restore " + Date.now();
+                  const status = preview.createEl("p", {
+                    text: commit.sha.slice(0, 8) + " \xB7 " + files.length + t2(" eligible files in ", " fichiers admissibles dans ") + folder
+                  });
+                  if (!files.length) return;
+                  const confirm = field(
+                    preview,
+                    t2(
+                      "Create separate copies only",
+                      "Cr\xE9er uniquement des copies s\xE9par\xE9es"
+                    ),
+                    false,
+                    "checkbox"
+                  );
+                  const run = button(
+                    preview,
+                    t2("Restore copies", "Restaurer les copies"),
+                    () => p.lock(async () => {
+                      if (!confirm.checked || selected !== generation || config !== identity(d) || await v.adapter.exists(folder))
+                        throw Error(t2("Review again", "V\xE9rifie la s\xE9lection"));
+                      let n = 0;
+                      for (const file of files) {
+                        if (closed || p.stopped || selected !== generation || config !== identity(d))
+                          break;
+                        const bytes = await fetchBlob(target, file);
+                        if (closed || p.stopped || selected !== generation || config !== identity(d))
+                          break;
+                        await createCopy(p, folder, file.path, bytes);
+                        status.setText(
+                          folder + " \xB7 " + ++n + " / " + files.length
+                        );
+                      }
+                      if (n === files.length) run.remove();
+                    }),
+                    true
+                  );
+                }
+              );
+          }
+          until.onchange = () => load().catch((e) => list.setText(e.message));
+          await load();
+        }
+      );
+    }
+    module2.exports = { entries, createCopy, timeline };
+  }
+});
+
 // src/sync.js
 var require_sync = __commonJS({
   "src/sync.js"(exports2, module2) {
@@ -5902,7 +6113,7 @@ var require_sync = __commonJS({
       return JSON.stringify([target.id, target.branch]);
     }
     function eligible(p, path) {
-      return safePath(path, p.data) && !path.toLowerCase().startsWith(p.app.vault.configDir.toLowerCase() + "/");
+      return !/^Ink Garden (Restore|Safety) \d+\//i.test(path) && safePath(path, p.data) && !path.toLowerCase().startsWith(p.app.vault.configDir.toLowerCase() + "/");
     }
     function classify(base, local, remote) {
       if (local === remote) return "same";
@@ -5967,7 +6178,9 @@ var require_sync = __commonJS({
     }
     async function upload(p, state, rows, message, automatic = false) {
       validate(p, state);
-      if (!rows.length || rows.length > 500 || rows.reduce((n, r) => n + r.size, 0) > limit)
+      const extras = automatic && allowed(p.data, state) ? require_report().reportBatch(p.data, state) : [];
+      if (automatic && !rows.length && !extras.length) return;
+      if (!rows.length && !extras.length || rows.length > 500 || rows.reduce((n, r) => n + r.size, 0) > limit)
         throw Error(
           t2(
             "Choose 1\u2013500 files, up to 20 MB.",
@@ -5983,11 +6196,15 @@ var require_sync = __commonJS({
       }
       validate(p, state);
       if (automatic && !allowed(p.data, state)) throw changed();
+      if (batch.length + extras.length <= 500 && [...batch, ...extras].reduce((n, r) => n + r.bytes.length, 0) <= limit)
+        batch.push(...extras);
       const url = await push(state.target, batch, message, p.data.user, () => {
         validate(p, state);
+        if (extras.length && (!p.data.statsExport || p.data.statsScope !== state.config))
+          throw changed();
         if (automatic && !allowed(p.data, state)) throw changed();
       });
-      for (const r of rows) state.bases[r.path] = r.sha;
+      for (const r of batch) state.bases[r.path] = blob(r.bytes);
       p.data.last = {
         url,
         repo: p.data.repo,
@@ -5997,7 +6214,7 @@ var require_sync = __commonJS({
       p.changes = null;
       await p.save();
       p.refresh();
-      new Notice2(t2("Backed up files: ", "Fichiers sauvegard\xE9s : ") + rows.length);
+      new Notice2(t2("Backed up files: ", "Fichiers sauvegard\xE9s : ") + batch.length);
     }
     function allowed(d, s) {
       return !!(d.interval && d.pin === key(s.target) && d.scope === identity(d) && s.target.visibility === "private" && s.target.head);
@@ -6014,7 +6231,24 @@ var require_sync = __commonJS({
       const rows = s.rows.filter(
         (r) => r.kind === "local" || r.kind === "new" && p.data.autoNew
       );
-      if (rows.length)
+      if (p.data.receive && p.data.receiveScope === identity(p.data)) {
+        const folder = "Ink Garden Safety " + Date.now();
+        for (const r of s.rows.filter(
+          (r2) => r2.kind === "remote" && r2.sha && r2.sha === s.bases[r2.path] && /\.md$/i.test(r2.path)
+        )) {
+          validate(p, s);
+          if (!allowed(p.data, s) || !p.data.receive || p.app.workspace.getLeavesOfType("markdown").some((l) => l.view.file?.path === r.path))
+            continue;
+          const bytes = await fetchBlob(s.target, r.remote);
+          const before = await read(p, r.path);
+          if (!before || blob(before) !== r.sha) throw changed();
+          await require_timeline().createCopy(p, folder, r.path, before);
+          if (!allowed(p.data, s) || !p.data.receive || p.app.workspace.getLeavesOfType("markdown").some((l) => l.view.file?.path === r.path))
+            throw changed();
+          await applyRemote(p, s, r, bytes, false, false, true);
+        }
+      }
+      if (rows.length || p.data.statsExport)
         await upload(p, s, rows, "Ink Garden \xB7 " + (/* @__PURE__ */ new Date()).toISOString(), true);
       if (s.rows.some((r) => ["conflict", "deleted"].includes(r.kind)))
         new Notice2(
@@ -6033,7 +6267,7 @@ var require_sync = __commonJS({
       if (bytes.length > limit || blob(bytes) !== entry.sha) throw changed();
       return bytes;
     }
-    async function applyRemote(p, state, row, bytes, copy = false, historical = false) {
+    async function applyRemote(p, state, row, bytes, copy = false, historical = false, automatic = false) {
       validate(p, state);
       const v = p.app.vault, path = row.path;
       if (!eligible(p, path) || blob(bytes) !== row.remote.sha) throw changed();
@@ -6048,6 +6282,9 @@ var require_sync = __commonJS({
           ignoreBOM: true
         }).decode(bytes);
         await v.process(v.getFileByPath(path), (current) => {
+          validate(p, state);
+          if (automatic && (!allowed(p.data, state) || !p.data.receive || p.data.receiveScope !== state.config || p.app.workspace.getLeavesOfType("markdown").some((l) => l.view.file?.path === path)))
+            throw changed();
           if (blob(Buffer2.from(current)) !== row.sha) throw changed();
           return content;
         });
@@ -6281,6 +6518,8 @@ var require_sync = __commonJS({
       );
     }
     module2.exports = {
+      eligible,
+      fetchBlob,
       identity,
       key,
       scan,
@@ -6597,11 +6836,23 @@ var require_settings = __commonJS({
               await inspect(api, r.full_name, login, chosen);
               if (secret)
                 p.app.secretStorage.setSecret("ink-garden-github", secret);
+              d.destinations ??= [];
+              for (const [repo2, branch2, user] of [
+                [d.repo, d.branch, d.user],
+                [r.full_name, chosen, login]
+              ]) {
+                if (repo2 && user === login && !d.destinations.some(
+                  (x) => x.repo === repo2 && x.branch === branch2 && x.user === user
+                ))
+                  d.destinations.push({ repo: repo2, branch: branch2, user });
+              }
               Object.assign(d, {
                 repo: r.full_name,
                 user: login,
                 auth: mode,
                 branch: chosen,
+                receive: false,
+                statsExport: false,
                 interval: 0
               });
               p.changes = null;
@@ -6706,7 +6957,14 @@ var require_settings = __commonJS({
         );
         if (d.repo)
           button(el, t2("Disconnect", "D\xE9connecter"), async () => {
-            Object.assign(d, { user: "", repo: "", interval: 0, branch: "" });
+            Object.assign(d, {
+              user: "",
+              repo: "",
+              interval: 0,
+              branch: "",
+              receive: false,
+              statsExport: false
+            });
             delete d.last;
             if (p.app.secretStorage.getSecret("ink-garden-github"))
               p.app.secretStorage.setSecret("ink-garden-github", "");
@@ -6721,9 +6979,12 @@ var require_settings = __commonJS({
       calendar: t2("Calendar", "Calendrier"),
       goals: t2("Goals", "Objectifs"),
       chart: t2("Writing trend", "\xC9volution"),
+      hours: t2("Writing hours", "Heures d\u2019\xE9criture"),
+      vault: t2("Markdown vault", "Coffre Markdown"),
       folders: t2("Folders", "Dossiers"),
       records: t2("Records", "Records"),
       garden: t2("Garden", "Jardin"),
+      timer: t2("Pomodoro", "Pomodoro"),
       github: "GitHub"
     });
     function settings(p, el) {
@@ -6801,6 +7062,27 @@ var require_settings = __commonJS({
         return d.levels;
       });
       el.createEl("h3", { text: t2("Layout", "Disposition") });
+      change(
+        field(el, t2("Open on startup", "Ouvrir au d\xE9marrage"), d.home, "checkbox"),
+        "home",
+        (e) => e.checked
+      );
+      picker(
+        el,
+        [
+          ["native", "Obsidian"],
+          ["github", "GitHub"],
+          ["nord", "Nord"],
+          ["cat", "Catppuccin"],
+          ["amoled", "AMOLED"]
+        ],
+        d.theme || "native",
+        (v) => {
+          d.theme = v;
+          p.save();
+          p.refresh();
+        }
+      );
       for (const [i, k] of d.order.entries()) {
         const line = el.createDiv("ig-row");
         const check = field(line, titles2()[k], !d.hidden.includes(k), "checkbox");
@@ -6821,6 +7103,31 @@ var require_settings = __commonJS({
       }
       el.createEl("h3", { text: "GitHub" });
       button(el, d.repo || t2("Connect", "Connecter"), () => account2(p));
+      for (const entry of d.destinations || []) {
+        if (entry.user !== d.user) continue;
+        const row = el.createDiv("ig-row");
+        button(row, entry.repo + " / " + (entry.branch || "default"), async () => {
+          if (p.busy) throw Error(t2("Busy", "Op\xE9ration en cours"));
+          await inspect(p.api(), entry.repo, d.user, entry.branch);
+          Object.assign(d, {
+            repo: entry.repo,
+            branch: entry.branch,
+            interval: 0,
+            receive: false,
+            statsExport: false
+          });
+          p.changes = null;
+          p.dirty.clear();
+          await p.save();
+          p.refresh();
+          settings(p, el);
+        });
+        button(row, t2("Forget", "Oublier"), () => {
+          d.destinations = d.destinations.filter((x) => x !== entry);
+          p.save();
+          settings(p, el);
+        });
+      }
       const exclude = field(
         el,
         t2(
@@ -6862,6 +7169,24 @@ var require_settings = __commonJS({
         () => {
         }
       );
+      const statsExport = field(
+        el,
+        t2(
+          "Refresh aggregate README and badge in .ink-garden-stats/ on the private backup schedule",
+          "Actualiser le README et le badge de statistiques dans .ink-garden-stats/ lors des sauvegardes priv\xE9es"
+        ),
+        d.statsExport,
+        "checkbox"
+      );
+      const receive = field(
+        el,
+        t2(
+          "Also pull unchanged, closed Markdown notes after a local safety copy",
+          "R\xE9cup\xE9rer aussi les notes Markdown ferm\xE9es et inchang\xE9es apr\xE8s copie de s\xE9curit\xE9"
+        ),
+        d.receive,
+        "checkbox"
+      );
       button(
         el,
         t2("Apply backup settings", "Appliquer la sauvegarde"),
@@ -6884,6 +7209,10 @@ var require_settings = __commonJS({
             next: Date.now() + interval * 6e4
           });
           d.scope = identity(d);
+          d.receive = !!interval && receive.checked;
+          d.receiveScope = d.receive ? d.scope : null;
+          d.statsExport = !!interval && statsExport.checked;
+          d.statsScope = d.statsExport ? d.scope : null;
           await p.save();
           p.refresh();
           new Notice2(t2("Saved", "Enregistr\xE9"));
@@ -6904,6 +7233,569 @@ var require_settings = __commonJS({
   }
 });
 
+// src/insights.js
+var require_insights = __commonJS({
+  "src/insights.js"(exports2, module2) {
+    var { day: day2, parse, shift, fmt: fmt2, summarize, records } = require_core();
+    var { t: t2, date, button, dialog } = require_ui();
+    function aggregate(data, series) {
+      const files = /* @__PURE__ */ new Map(), hours = Array(24).fill(0);
+      for (const [key] of series) {
+        const entry = data.activity[key];
+        for (const [path, n] of Object.entries(entry?.files || {}))
+          files.set(path, (files.get(path) || 0) + n);
+        for (const [h, n] of Object.entries(entry?.hours || {}))
+          if (Number.isInteger(+h) && +h >= 0 && +h < 24) hours[h] += n;
+      }
+      return {
+        hours,
+        rank: [...files].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      };
+    }
+    function previousMonth(start, end) {
+      const last = new Date(start.getFullYear(), start.getMonth(), 0, 12);
+      const first = new Date(last.getFullYear(), last.getMonth(), 1, 12);
+      return [
+        first,
+        shift(end, 1).getDate() === 1 ? last : shift(first, Math.min(end.getDate(), last.getDate()) - 1)
+      ];
+    }
+    function renderStats(p, el, s) {
+      const { hours, rank } = aggregate(p.data, s.series);
+      const max = Math.max(...hours);
+      if (max) {
+        const grid = el.createDiv("ig-hour-grid"), info = el.createDiv();
+        hours.forEach((n, h) => {
+          const text = h + " h \xB7 " + fmt2(n) + t2(" words", " mots");
+          const cell = grid.createDiv(
+            "ig-cell ig-" + (n ? Math.ceil(4 * n / max) : 0)
+          );
+          cell.title = text;
+          cell.tabIndex = 0;
+          cell.ariaLabel = text;
+          cell.setText(String(h));
+          cell.onfocus = cell.onmouseenter = cell.onclick = () => info.setText(text);
+          if (n === max && !info.textContent) info.setText(text);
+        });
+      } else
+        el.createEl("small", {
+          text: t2(
+            "Hourly totals begin with your next edits.",
+            "Les heures seront comptabilis\xE9es d\xE8s les prochaines modifications."
+          )
+        });
+      el.createEl("h4", {
+        text: t2(
+          "Most edited notes by words added",
+          "Notes par nombre de mots ajout\xE9s"
+        )
+      });
+      for (const [path, n] of rank.slice(0, 8)) {
+        const row = el.createDiv("ig-row");
+        const b = button(row, path, () => {
+          const f = p.app.vault.getFileByPath(path);
+          if (f) return p.app.workspace.getLeaf("tab").openFile(f);
+        });
+        b.disabled = !p.app.vault.getFileByPath(path);
+        row.createSpan({ text: fmt2(n) });
+      }
+      if (!rank.length) el.createSpan({ text: "\u2014" });
+    }
+    function annual(p, year) {
+      dialog(p, "Ink Garden \xB7 " + year, (el) => {
+        const start = new Date(year, 0, 1, 12), end = new Date(year, 11, 31, 12);
+        const s = summarize(p.data, start, end), r = records(Object.fromEntries(s.series), end);
+        const { rank } = aggregate(p.data, s.series);
+        el.createEl("h2", { text: fmt2(s.total) + t2(" words", " mots") });
+        for (const [name, value] of [
+          [t2("Active days", "Jours actifs"), s.active],
+          [t2("Longest streak", "Meilleure s\xE9rie"), r.longest],
+          [t2("Best month", "Meilleur mois"), r.month.join(" \xB7 ")],
+          [t2("Best day", "Meilleur jour"), r.best.join(" \xB7 ")],
+          [t2("Top note", "Note la plus travaill\xE9e"), rank[0]?.join(" \xB7 ") || "\u2014"]
+        ])
+          el.createEl("p", { text: name + " \xB7 " + value });
+        renderStats(p, el, s);
+      });
+    }
+    function snapshots(p) {
+      const files = p.app.vault.getMarkdownFiles();
+      const bytes = files.reduce((sum, f) => sum + f.stat.size, 0);
+      const key = day2(/* @__PURE__ */ new Date());
+      p.data.sizes ??= {};
+      p.data.sizes[key] = { count: files.length, bytes };
+      return files;
+    }
+    function vaultPanel(p, el) {
+      const points = Object.entries(p.data.sizes || {}).sort(
+        ([a], [b]) => a.localeCompare(b)
+      );
+      const latest = points.at(-1)?.[1];
+      if (latest) {
+        el.createEl("strong", {
+          text: fmt2(latest.count) + t2(" notes", " notes") + " \xB7 " + (latest.bytes / 1048576).toFixed(2) + " MiB"
+        });
+        const bars = el.createDiv("ig-bars");
+        const recent = points.slice(-60), peak = Math.max(1, ...recent.map((x) => x[1].bytes));
+        for (const [key, v] of recent) {
+          const bar = bars.createDiv();
+          bar.style.height = Math.max(2, v.bytes * 100 / peak) + "%";
+          bar.title = date(parse(key)) + " \xB7 " + v.count + " notes \xB7 " + (v.bytes / 1048576).toFixed(2) + " MiB";
+        }
+      }
+      button(
+        el,
+        t2("Estimate reading time", "Estimer le temps de lecture"),
+        async () => {
+          const files = snapshots(p);
+          let count = 0, skipped = 0;
+          for (const f of files) {
+            if (p.stopped || !el.isConnected) return;
+            try {
+              count += ((await p.app.vault.cachedRead(f)).match(/[\p{L}\p{N}]+/gu) || []).length;
+            } catch {
+              skipped++;
+            }
+          }
+          p.data.reading = { count, skipped, date: day2(/* @__PURE__ */ new Date()) };
+          await p.save();
+          p.refresh();
+        }
+      );
+      const r = p.data.reading;
+      if (r)
+        el.createEl("p", {
+          text: r.date + " \xB7 " + fmt2(r.count) + t2(" words", " mots") + " \u2248 " + fmt2(Math.ceil(r.count / 220)) + " min \xB7 " + r.skipped + t2(" skipped", " ignor\xE9es")
+        });
+    }
+    module2.exports = {
+      aggregate,
+      previousMonth,
+      renderStats,
+      annual,
+      snapshots,
+      vaultPanel
+    };
+  }
+});
+
+// src/explore.js
+var require_explore = __commonJS({
+  "src/explore.js"(exports2, module2) {
+    var { button, dialog, t: t2, picker } = require_ui();
+    var { day: day2 } = require_core();
+    var { Platform: Platform2, requestUrl } = require("obsidian");
+    var { blob } = require_api();
+    var { Buffer: Buffer2 } = require_buffer();
+    var stop = new Set(
+      "pour dans avec cette sans sont elle nous vous cela tout mais plus comme avant apr\xE8s entre depuis alors aussi quel quels quelle quand peut leur m\xEAme sous dont autre tous \xE9taient avoir \xEAtre ainsi tr\xE8s fait encore donc your from into when with that than this then these some they there been have were what will which where about after before only through".split(
+        " "
+      )
+    );
+    function terms(text) {
+      const count = /* @__PURE__ */ new Map();
+      const tokens = text.toLowerCase().replace(/^---\r?\n[\s\S]*?\n---\s*/, "").replace(/\x60{3}[\s\S]*?\x60{3}|https?:\/\/\S+/g, " ").match(/\p{L}[\p{L}\p{N}]{3,}/gu) || [];
+      for (const w of tokens)
+        if (!stop.has(w)) count.set(w, (count.get(w) || 0) + 1);
+      return [...count].sort((a, b) => b[1] - a[1]).slice(0, 40).map((x) => x[0]);
+    }
+    function similarity(a, b) {
+      if (!a.length || !b.length) return 0;
+      const set = new Set(a);
+      return b.filter((w) => set.has(w)).length / Math.sqrt(a.length * b.length);
+    }
+    function orphans(files, links) {
+      const linked = /* @__PURE__ */ new Set();
+      for (const [a, edges] of Object.entries(links || {}))
+        for (const b of Object.keys(edges))
+          if (a !== b && a.endsWith(".md") && b.endsWith(".md")) {
+            linked.add(a);
+            linked.add(b);
+          }
+      return files.filter((f) => !linked.has(f.path));
+    }
+    function daily(files, now = /* @__PURE__ */ new Date()) {
+      const old = files.filter((f) => f.stat.mtime < +now - 30 * 864e5).sort((a, b) => a.path.localeCompare(b.path));
+      return old[Number(day2(now).replaceAll("-", "")) % old.length];
+    }
+    function link(p, el, file, label = file.path) {
+      const b = button(
+        el,
+        label,
+        () => p.app.workspace.getLeaf("tab").openFile(file)
+      );
+      b.addClass("ig-note-link");
+    }
+    function explore(p, file) {
+      dialog(p, t2("Explore notes", "Explorer les notes"), (el) => {
+        const v = p.app.vault, files = v.getMarkdownFiles(), links = p.app.metadataCache.resolvedLinks;
+        const today = daily(files);
+        if (today) {
+          el.createEl("h4", {
+            text: t2("Rediscover today", "\xC0 relire aujourd\u2019hui")
+          });
+          link(p, el, today);
+        }
+        if (!files.length) return;
+        const choices = files.slice().sort((a, b) => a.path.localeCompare(b.path));
+        const select = picker(
+          el,
+          choices.map((f) => [f.path, f.path]),
+          file?.path || choices[0].path,
+          () => out.empty()
+        );
+        const controls = el.createDiv("ig-row"), out = el.createDiv();
+        const active = () => v.getFileByPath(select.value);
+        button(controls, t2("Orphans", "Orphelines"), () => {
+          out.empty();
+          const isolated = orphans(files, links);
+          out.createEl("p", {
+            text: String(isolated.length) + t2(
+              " without incoming or outgoing note links",
+              " sans lien entrant ou sortant vers une note"
+            )
+          });
+          for (const f of isolated) link(p, out, f);
+        });
+        button(
+          controls,
+          t2("Find links and duplicates", "Liens et doublons"),
+          async () => {
+            const focus = active();
+            if (!focus) return;
+            controls.inert = true;
+            try {
+              out.empty();
+              const status = out.createEl("p", {
+                text: t2("Analyzing locally\u2026", "Analyse locale\u2026")
+              });
+              const vocab = terms(await v.cachedRead(focus)), matches = [], groups = /* @__PURE__ */ new Map();
+              let missing = 0;
+              for (const [i, f] of files.entries()) {
+                if (!out.isConnected || p.stopped) return;
+                if (i % 30 === 0) {
+                  status.setText(i + " / " + files.length);
+                  await new Promise((r) => setTimeout(r, 0));
+                }
+                try {
+                  const text = (await v.cachedRead(f)).trim().replace(/\r\n/g, "\n");
+                  if (!text) continue;
+                  const hash = blob(Buffer2.from(text));
+                  if (!groups.has(hash)) groups.set(hash, []);
+                  groups.get(hash).push(f);
+                  if (f.path !== focus.path) {
+                    const score = similarity(vocab, terms(text));
+                    if (score >= 0.15) matches.push({ f, score });
+                  }
+                } catch {
+                  missing++;
+                }
+              }
+              if (active()?.path !== focus.path) return;
+              status.setText(
+                t2("Suggested tags", "\xC9tiquettes propos\xE9es") + " \xB7 " + vocab.slice(0, 6).map((w) => "#" + w).join(" ")
+              );
+              if (missing)
+                out.createDiv({ text: missing + t2(" skipped", " ignor\xE9es") });
+              out.createEl("h4", {
+                text: t2(
+                  "Related notes \xB7 + suggests a new link",
+                  "Notes proches \xB7 + indique un lien possible"
+                )
+              });
+              const sorted = matches.sort((a, b) => b.score - a.score).slice(0, 15);
+              if (!sorted.length) out.createSpan({ text: "\u2014" });
+              for (const { f, score } of sorted)
+                link(
+                  p,
+                  out,
+                  f,
+                  (links?.[focus.path]?.[f.path] ? "" : " + ") + Math.round(score * 100) + "% \xB7 " + f.path
+                );
+              const dup = [...groups.values()].filter((g) => g.length > 1);
+              out.createEl("h4", {
+                text: t2("Duplicate groups", "Groupes de doublons") + " \xB7 " + dup.length
+              });
+              for (const group of dup) {
+                const line = out.createDiv("ig-row");
+                for (const f of group) link(p, line, f);
+              }
+            } finally {
+              controls.inert = false;
+            }
+          }
+        );
+        if (Platform2.isDesktopApp)
+          button(controls, "Ollama", async () => {
+            const base = "http://127.0.0.1:11434/api/";
+            const models = (await requestUrl(base + "tags")).json.models.filter(
+              (x) => !x.remote_host && !x.remote_model && !/cloud/i.test(x.name)
+            );
+            out.empty();
+            if (!models.length) {
+              out.setText(t2("No local model", "Aucun mod\xE8le local"));
+              return;
+            }
+            const model = picker(
+              out,
+              models.map((x) => [x.name, x.name]),
+              models[0].name,
+              () => {
+              }
+            );
+            const words = terms(await v.cachedRead(active())).slice(0, 18).join(", ");
+            out.createEl("p", {
+              text: t2(
+                "Only these keywords will go to local Ollama.",
+                "Seuls ces mots-cl\xE9s seront transmis \xE0 Ollama local."
+              )
+            });
+            out.createDiv({ text: words });
+            const result = out.createEl("p");
+            button(
+              out,
+              t2("Suggest tags locally", "Sugg\xE9rer des tags en local"),
+              async () => {
+                if (!words) return;
+                const body = JSON.stringify({
+                  model: model.value,
+                  stream: false,
+                  prompt: t2(
+                    "Suggest five concise tags for these terms: ",
+                    "Propose cinq tags concis pour ces termes : "
+                  ) + words,
+                  options: { num_predict: 120 }
+                });
+                result.setText(
+                  (await requestUrl({
+                    url: base + "generate",
+                    method: "POST",
+                    contentType: "application/json",
+                    body
+                  })).json.response
+                );
+              }
+            );
+          });
+      });
+    }
+    module2.exports = { explore, terms, similarity, orphans, daily };
+  }
+});
+
+// src/garden.js
+var require_garden = __commonJS({
+  "src/garden.js"(exports2, module2) {
+    var { day: day2, fmt: fmt2, periodBounds, summarize, records, parse } = require_core();
+    var { button, picker, field, t: t2 } = require_ui();
+    var { Notice: Notice2 } = require("obsidian");
+    function progress(d, now = /* @__PURE__ */ new Date()) {
+      const today = d.days[day2(now)] || 0;
+      const week = summarize(
+        d,
+        periodBounds(now, "week", null, d.weekStart)[0],
+        now
+      ).total;
+      const r = records(d.days, now);
+      const weeks = /* @__PURE__ */ new Map();
+      let xp = r.sum;
+      for (const [k, n] of Object.entries(d.days)) {
+        if (k > day2(now)) continue;
+        if (n >= d.goal) xp += 100;
+        const start = day2(periodBounds(parse(k), "week", null, d.weekStart)[0]);
+        weeks.set(start, (weeks.get(start) || 0) + n);
+      }
+      for (const total of weeks.values()) if (total >= d.weekGoal) xp += 500;
+      return {
+        today,
+        week,
+        xp,
+        level: 1 + Math.floor(xp / 1e3),
+        rare: r.longest >= 7 || r.sum >= 5e3
+      };
+    }
+    function plants(d, files) {
+      const counts = /* @__PURE__ */ new Map();
+      for (const detail of Object.values(d.activity))
+        for (const [path, n] of Object.entries(detail.files))
+          counts.set(path, (counts.get(path) || 0) + n);
+      return files.map((f) => ({
+        file: f,
+        folder: f.parent?.path || "/",
+        count: counts.get(f.path) || 0
+      })).sort(
+        (a, b) => b.count - a.count || a.file.path.localeCompare(b.file.path)
+      );
+    }
+    function garden(p, el, view) {
+      const d = p.data, now = /* @__PURE__ */ new Date(), r = progress(d, now);
+      const panel = el.createDiv("ig-forest");
+      panel.createEl("strong", {
+        text: t2("Level ", "Niveau ") + r.level + " \xB7 " + fmt2(r.xp) + " XP"
+      });
+      for (const [name, n, max] of [
+        [t2("Day", "Jour"), r.today, d.goal],
+        [t2("Week", "Semaine"), r.week, d.weekGoal]
+      ])
+        panel.createDiv({
+          text: (n >= max ? "\u2713 " : "\u25CB ") + name + " \xB7 " + fmt2(n) + " / " + fmt2(max)
+        });
+      const season = Math.floor((now.getMonth() + 1) % 12 / 3);
+      const all = plants(d, p.app.vault.getMarkdownFiles()), folders = [...new Set(all.map((x) => x.folder))].sort();
+      if (!all.length) return;
+      const controls = panel.createDiv("ig-row");
+      if (!folders.includes(view.plot)) view.plot = "";
+      picker(
+        controls,
+        [
+          ["", t2("All plots", "Toutes les parcelles")],
+          ...folders.map((x) => [x, x])
+        ],
+        view.plot || "",
+        (v) => {
+          view.plot = v;
+          view.page = 0;
+          view.draw();
+        }
+      );
+      const rows = all.filter((x) => !view.plot || x.folder === view.plot);
+      const last = Math.max(0, Math.ceil(rows.length / 16) - 1), page = Math.min(view.page || 0, last);
+      button(controls, "\u2039", () => {
+        view.page = page - 1;
+        view.draw();
+      }).disabled = !page;
+      controls.createSpan({ text: page + 1 + " / " + (last + 1) });
+      button(controls, "\u203A", () => {
+        view.page = page + 1;
+        view.draw();
+      }).disabled = page === last;
+      const scene = panel.createDiv("ig-scene ig-season-" + season);
+      const info = panel.createDiv({
+        text: t2(
+          "Select a plant to open its note.",
+          "Choisis une plante pour ouvrir sa note."
+        )
+      });
+      if (r.today > 0) scene.addClass("ig-rain");
+      rows.slice(page * 16, page * 16 + 16).forEach(({ file, count }, i) => {
+        const x = i % 4, y = Math.floor(i / 4);
+        const tile = button(
+          scene,
+          count >= 2e3 && r.rare ? "\u{1F338}" : count >= 500 ? ["\u{1F332}", "\u{1F333}", "\u{1F334}", "\u{1F341}"][season] : count >= 100 ? "\u{1F33F}" : "\u{1F331}",
+          () => p.app.workspace.getLeaf("tab").openFile(file)
+        );
+        tile.style.left = 50 + (x - y) * 11 + "%";
+        tile.style.top = 17 + (x + y) * 10 + "%";
+        tile.style.zIndex = String(1 + x + y);
+        tile.style.fontSize = 17 + Math.min(16, Math.sqrt(count) / 2) + "px";
+        tile.title = file.path + " \xB7 " + fmt2(count) + t2(" words", " mots");
+        tile.ariaLabel = tile.title;
+        tile.onfocus = tile.onmouseenter = () => info.setText(tile.title);
+      });
+      const rewards = [
+        ["\u{1FAA8}", 1],
+        ["\u{1F344}", 2],
+        ["\u26F2", 4],
+        ["\u{1FAB4}", 6],
+        ["\u{1F3E1}", 10],
+        ["\u{1F98B}", 15]
+      ].filter(([icon, level]) => r.level >= level || icon === "\u{1F98B}" && r.rare).map(([icon]) => icon);
+      const decoration = rewards.includes(d.decoration) ? d.decoration : rewards.at(-1);
+      scene.createSpan({ text: decoration, cls: "ig-butterfly" });
+      const collection = panel.createDiv("ig-row");
+      collection.createSpan({
+        text: t2("Decorations", "D\xE9corations") + " \xB7 " + rewards.length + "/6"
+      });
+      for (const item of rewards)
+        button(
+          collection,
+          item,
+          () => {
+            d.decoration = item;
+            p.save();
+            view.draw();
+          },
+          decoration === item
+        );
+      if (r.today >= d.goal && r.week >= d.weekGoal)
+        panel.createEl("small", {
+          text: t2("\u{1F3C6} Double harvest", "\u{1F3C6} Double r\xE9colte")
+        });
+    }
+    function timer(p, el) {
+      const row = el.createDiv("ig-row"), clock = row.createEl("strong");
+      const update = () => {
+        const seconds = Math.ceil(
+          Math.max(
+            0,
+            p.timerEnds ? p.timerEnds - Date.now() : p.remaining ?? 15e5
+          ) / 1e3
+        );
+        clock.setText(
+          (p.breakTime ? t2("Break", "Pause") : t2("Focus", "Concentration")) + " \xB7 " + Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0")
+        );
+      };
+      update();
+      const control = button(
+        row,
+        p.timerEnds ? t2("Pause", "Suspendre") : t2("Start", "D\xE9marrer"),
+        () => {
+          if (p.timerEnds) {
+            p.remaining = Math.max(0, p.timerEnds - Date.now());
+            p.timerEnds = null;
+          } else p.timerEnds = Date.now() + (p.remaining ?? 15e5);
+          p.refresh();
+        }
+      );
+      button(row, t2("Reset", "R\xE9initialiser"), () => {
+        p.timerEnds = null;
+        p.breakTime = false;
+        p.remaining = 15e5;
+        p.refresh();
+      });
+      return update;
+    }
+    function tick(p) {
+      if (!p.timerEnds) return;
+      if (p.timerEnds <= Date.now()) {
+        p.timerEnds = null;
+        p.breakTime = !p.breakTime;
+        p.remaining = p.breakTime ? 3e5 : 15e5;
+        new Notice2(
+          p.breakTime ? t2(
+            "Focus complete. Take five minutes.",
+            "S\xE9ance termin\xE9e. Pause de cinq minutes."
+          ) : t2("Break complete.", "Pause termin\xE9e.")
+        );
+        p.refresh();
+      } else
+        for (const leaf of p.app.workspace.getLeavesOfType("ink-garden-calendar"))
+          leaf.view.updateClock?.();
+    }
+    function embed(p, source, el) {
+      const key = source.trim(), period = ["today", "month", "week"].includes(key) ? key : "week";
+      const now = /* @__PURE__ */ new Date(), s = summarize(
+        p.data,
+        periodBounds(now, period, null, p.data.weekStart)[0],
+        now
+      );
+      el.createEl("strong", {
+        text: "\u{1F331} Ink Garden \xB7 " + fmt2(s.total) + t2(" words", " mots")
+      });
+      const line = el.createDiv("ig-row");
+      for (const [date, n] of s.series) {
+        const dot = line.createDiv("ig-cell");
+        dot.style.width = "14px";
+        dot.style.backgroundColor = p.data.color;
+        dot.style.opacity = String(Math.max(0.12, Math.min(1, n / p.data.goal)));
+        dot.title = date + " \xB7 " + n;
+      }
+      button(el, t2("Open", "Ouvrir"), () => p.show());
+    }
+    module2.exports = { garden, timer, tick, embed, plants, progress };
+  }
+});
+
 // src/dashboard.js
 var require_dashboard = __commonJS({
   "src/dashboard.js"(exports2, module2) {
@@ -6920,6 +7812,12 @@ var require_dashboard = __commonJS({
     var { button, dialog, t: t2, date, picker, field } = require_ui();
     var { account: account2, settings, titles: titles2 } = require_settings();
     var { scan } = require_sync();
+    var {
+      renderStats,
+      annual,
+      vaultPanel,
+      previousMonth
+    } = require_insights();
     function detail(p, k) {
       dialog(p, date(parse(k)), (el) => {
         const r = p.data.activity[k], n = p.data.days[k] || 0;
@@ -6988,6 +7886,7 @@ var require_dashboard = __commonJS({
         root.addClass("ig-root");
         const box = root.createDiv(this.mini ? "ig-box ig-mini" : "ig-box");
         box.style.setProperty("--ink", d.color);
+        box.addClass("ig-theme-" + (d.theme || "native"));
         const head = box.createDiv("ig-row");
         setIcon(head.createSpan("ig-icon"), "sprout");
         head.createEl("h2", { text: "Ink Garden" });
@@ -7083,6 +7982,26 @@ var require_dashboard = __commonJS({
         const panels = box.createDiv("ig-panels");
         for (const id of this.mini ? ["calendar", "github"] : d.order.filter((x) => !d.hidden.includes(x))) {
           const el = panels.createDiv("ig-panel ig-" + id);
+          if (!this.mini) {
+            const grip = el.createSpan({ text: "\u283F", cls: "ig-grip" });
+            grip.title = t2("Drag panel", "D\xE9placer le panneau");
+            grip.draggable = true;
+            grip.ondragstart = (e) => e.dataTransfer.setData("application/x-ink-panel", id);
+            el.ondragover = (e) => {
+              if (Array.from(e.dataTransfer.types).includes("application/x-ink-panel"))
+                e.preventDefault();
+            };
+            el.ondrop = (e) => {
+              const from = e.dataTransfer.getData("application/x-ink-panel");
+              if (!d.order.includes(from) || from === id) return;
+              e.preventDefault();
+              const i = d.order.indexOf(id);
+              d.order.splice(d.order.indexOf(from), 1);
+              d.order.splice(i, 0, from);
+              p.save();
+              this.draw();
+            };
+          }
           if (id !== "calendar") el.createEl("h3", { text: titles2()[id] });
           if (id === "calendar") {
             const wrap = el.createDiv("ig-scroll"), grid = wrap.createDiv(short ? "ig-month" : "ig-grid");
@@ -7186,15 +8105,20 @@ var require_dashboard = __commonJS({
                 this.draw();
               };
             }
-            const prev = summarize(
-              d,
-              shift(start, -s.series.length),
-              shift(start, -1)
-            ).total;
+            const range = this.period === "month" ? previousMonth(start, end > today ? today : end) : [shift(start, -s.series.length), shift(start, -1)];
+            const prev = summarize(d, ...range).total;
             el.createEl("small", {
-              text: t2("Previous period", "P\xE9riode pr\xE9c\xE9dente") + " \xB7 " + fmt2(prev) + " (" + (s.total >= prev ? "+" : "") + fmt2(s.total - prev) + ")"
+              text: date(range[0]) + " \u2013 " + date(range[1]) + " \xB7 " + fmt2(prev) + " (" + (s.total >= prev ? "+" : "") + fmt2(s.total - prev) + ")"
             });
           }
+          if (id === "hours") renderStats(p, el, s);
+          if (id === "vault") vaultPanel(p, el);
+          if (id === "vault")
+            button(
+              el,
+              t2("Explore notes", "Explorer les notes"),
+              () => require_explore().explore(p)
+            );
           if (id === "folders") {
             for (const [name, n] of s.folders) meter(el, name, n, s.total);
             if (s.unknown)
@@ -7202,6 +8126,11 @@ var require_dashboard = __commonJS({
             if (!s.total) el.createSpan({ text: "\u2014" });
           }
           if (id === "records") {
+            button(
+              el,
+              t2("Year in review", "Bilan annuel") + " \xB7 " + start.getFullYear(),
+              () => annual(p, start.getFullYear())
+            );
             for (const [l, v] of [
               [t2("Current streak", "S\xE9rie actuelle"), rec.streak],
               [t2("Longest streak", "Meilleure s\xE9rie"), rec.longest],
@@ -7214,6 +8143,7 @@ var require_dashboard = __commonJS({
             }
           }
           if (id === "garden") {
+            require_garden().garden(p, el, this);
             const plants = el.createDiv("ig-plants");
             const milestones = [
               [1, "\u{1F331}"],
@@ -7242,7 +8172,13 @@ var require_dashboard = __commonJS({
                 text: t2("\u{1F3C5} Seven-day streak", "\u{1F3C5} S\xE9rie de sept jours")
               });
           }
+          if (id === "timer") this.updateClock = require_garden().timer(p, el);
           if (id === "github") {
+            button(
+              el,
+              t2("Generate README & badge", "G\xE9n\xE9rer le README et le badge"),
+              () => require_report().preview(p)
+            );
             const line = el.createDiv("ig-row");
             if (d.repo) {
               line.createSpan({
@@ -7251,6 +8187,11 @@ var require_dashboard = __commonJS({
               });
               button(line, t2("Check", "V\xE9rifier"), () => p.lock(() => scan(p)));
               button(line, t2("Pull", "R\xE9cup\xE9rer"), () => p.review(null, true));
+              button(
+                line,
+                t2("Timeline", "Chronologie"),
+                () => require_timeline().timeline(p)
+              );
               button(
                 line,
                 t2("Review & push", "V\xE9rifier et envoyer"),
@@ -7316,6 +8257,8 @@ module.exports = class Garden extends Plugin {
       await this.loadData()
     );
     language(this.data.lang);
+    for (const id of Object.keys(titles()))
+      if (!this.data.order.includes(id)) this.data.order.push(id);
     this.pending = Promise.resolve();
     this.dirty = /* @__PURE__ */ new Set();
     this.changes = null;
@@ -7325,6 +8268,14 @@ module.exports = class Garden extends Plugin {
     this.addRibbonIcon("sprout", "Ink Garden", () => this.show());
     for (const [id, name, callback] of [
       ["open", t("Writing calendar", "Calendrier"), () => this.show()],
+      [
+        "explore",
+        t("Explore notes", "Explorer les notes"),
+        () => require_explore().explore(
+          this,
+          this.app.workspace.getActiveFile()
+        )
+      ],
       ["sidebar", t("Sidebar widget", "Widget lat\xE9ral"), () => this.show(true)],
       ["github", t("Manage GitHub", "G\xE9rer GitHub"), () => account(this)],
       [
@@ -7350,6 +8301,12 @@ module.exports = class Garden extends Plugin {
       editorCallback: (_, view) => this.history(view.file.path)
     });
     this.addSettingTab(new Settings(this.app, this));
+    const { tick, embed } = require_garden();
+    this.registerMarkdownCodeBlockProcessor(
+      "ink-garden",
+      (s, el) => embed(this, s, el)
+    );
+    this.registerInterval(window.setInterval(() => tick(this), 1e3));
     if (Platform.isDesktopApp) {
       this.status = this.addStatusBarItem();
       this.status.addClass("mod-clickable");
@@ -7386,6 +8343,21 @@ module.exports = class Garden extends Plugin {
       })
     );
     this.app.workspace.onLayoutReady(() => {
+      if (this.stopped) return;
+      if (this.data.home) this.show();
+      const measure = () => {
+        if (!this.stopped) {
+          require_insights().snapshots(this);
+          this.save();
+          this.refresh();
+        }
+      };
+      measure();
+      this.registerInterval(
+        window.setInterval(() => {
+          if (!this.data.sizes?.[day(/* @__PURE__ */ new Date())]) measure();
+        }, 6e4)
+      );
       for (const event of ["create", "modify", "rename", "delete"])
         this.registerEvent(
           this.app.vault.on(event, (f) => {
