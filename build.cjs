@@ -7,14 +7,7 @@ assert.equal(
   require("./versions.json")[manifest.version],
   manifest.minAppVersion,
 );
-const deps = [
-  "three",
-  "diff",
-  "buffer",
-  "base64-js",
-  "ieee754",
-  "@noble/hashes",
-];
+const deps = ["three"];
 const notices = deps
   .map(
     (pkg) =>
@@ -36,14 +29,14 @@ const result = esbuild.buildSync({
   minify: true,
   legalComments: "eof",
   write: false,
-  external: ["obsidian", "@codemirror/view", "fs", "os", "child_process"],
+  external: ["obsidian", "@codemirror/view"],
   footer: { js: "/*! Third-party licenses\n" + notices + "\n*/" },
 });
 const code = result.outputFiles[0].text;
 new Function("module", "require", code);
 fs.writeFileSync("main.js", code);
 console.log(
-  "Ink Garden " +
+  "Ink Garden Free " +
     manifest.version +
     " · " +
     Math.round(Buffer.byteLength(code) / 1024) +

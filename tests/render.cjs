@@ -64,8 +64,7 @@ new Function(
 async function run() {
   const p = new plugin.exports();
   global.window = win;
-  const leaf = {},
-    views = {};
+  const leaf = {}, views = {}, commands = [];
   p.app = {
     workspace: {
       getLeavesOfType: () => [],
@@ -110,7 +109,7 @@ async function run() {
       this.embed = render;
     },
     addRibbonIcon() {},
-    addCommand() {},
+    addCommand(command) { commands.push(command.id); },
     addSettingTab(tab) {
       this.tab = tab;
     },
@@ -121,7 +120,9 @@ async function run() {
   p.embed("month", embedded);
   assert(embedded.querySelector(".ig-cell"));
   assert.equal(p.data.seeded, undefined);
-  assert.equal(Object.values(p.data.sizes)[0].bytes, 100);
+  assert.equal(p.data.sizes, undefined);
+  assert.deepEqual(commands, ["open", "sidebar"]);
+  assert.deepEqual(Object.keys(views), ["ink-garden-free-calendar", "ink-garden-free-sidebar"]);
   for (const key of Object.keys(views)) {
     const view = views[key](leaf),
       root = (view.contentEl = doc.createElement("div"));
@@ -155,52 +156,20 @@ async function run() {
     }
   }
   const el = (p.tab.containerEl = doc.createElement("div"));
-  let reads = 0,
-    installed = false;
-  p.app.vault.adapter = {
-    stat: async (path) =>
-      installed && path.includes("keep-the-rhythm")
-        ? { type: "file", size: 500 }
-        : null,
-    exists: async () => true,
-    read: async () => {
-      reads++;
-      return JSON.stringify({
-        settings: { dailyWritingGoal: 720, preferredUnit: "WORD" },
-      });
-    },
-  };
-  const wait = () => new Promise((resolve) => setImmediate(resolve));
-  const source = () =>
-    [...el.querySelectorAll("button")].find((b) =>
-      b.textContent.includes("Keep the Rhythm"),
-    );
   p.tab.display();
-  await wait();
-  assert(!source());
-  installed = true;
-  p.tab.display();
-  await wait();
-  assert(source());
-  assert.equal(reads, 0);
-  source().click();
-  await wait();
-  assert.equal(reads, 1);
-  assert.equal(p.data.goal, 500);
-  const preview = mock.dialog.contentEl;
-  const accept = preview.querySelector(".mod-cta");
-  assert(accept.disabled);
-  preview.querySelector("input").click();
-  assert(!accept.disabled);
-  accept.click();
-  await wait();
-  assert.equal(p.data.goal, 720);
-  assert.equal(reads, 1);
+  assert(!/Connect|backup|Ollama|Pomodoro|preview/i.test(el.textContent));
+  const dashboard = views["ink-garden-free-calendar"](leaf);
+  dashboard.contentEl = doc.createElement("div");
+  await dashboard.onOpen();
+  let opened;
+  p.app.workspace.getLeaf = () => ({ openFile: async (f) => { opened = f.path; } });
+  dashboard.contentEl.querySelector(".ig-trees button").click();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(opened, "Fiction/a.md");
   p.onunload();
   mock.Platform.isDesktopApp = true;
   await p.onload();
   assert(p.status.textContent.includes("🌱"));
-  assert.equal(reads, 1);
   p.onunload();
   win.close();
 }

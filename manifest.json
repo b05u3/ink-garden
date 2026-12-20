@@ -1,9 +1,9 @@
 {
-  "id": "ink-garden",
-  "name": "Ink Garden",
-  "version": "3.1.0",
+  "id": "ink-garden-free",
+  "name": "Ink Garden Free",
+  "version": "1.0.0",
   "minAppVersion": "1.11.4",
-  "description": "Track daily writing in a green contribution calendar and publish selected Markdown notes to GitHub.",
+  "description": "Grow a 3D orchard with your notes and see your writing activity in a local calendar.",
   "author": "b05u3",
   "isDesktopOnly": false
 }

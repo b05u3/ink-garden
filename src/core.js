@@ -76,9 +76,6 @@ function logEdit(data, path, n, time = Date.now()) {
     record = (data.activity[k] ??= { files: {}, sessions: [] });
   data.days[k] = (data.days[k] || 0) + n;
   record.files[path] = (record.files[path] || 0) + n;
-  const hour = new Date(time).getHours();
-  record.hours ??= {};
-  record.hours[hour] = (record.hours[hour] || 0) + n;
   const prev = record.sessions.at(-1);
   if (prev && time >= prev.end && time - prev.end <= 120000) {
     prev.end = time;
@@ -145,7 +142,18 @@ function records(days, today) {
     streak: last === day(today) || last === day(shift(today, -1)) ? run : 0,
   };
 }
+function previousMonth(start, end) {
+  const last = new Date(start.getFullYear(), start.getMonth(), 0, 12);
+  const first = new Date(last.getFullYear(), last.getMonth(), 1, 12);
+  return [
+    first,
+    shift(end, 1).getDate() === 1
+      ? last
+      : shift(first, Math.min(end.getDate(), last.getDate()) - 1),
+  ];
+}
 module.exports = {
+  previousMonth,
   day,
   shift,
   fmt,

@@ -1,14 +1,14 @@
 {
-  "name": "ink-garden",
-  "version": "3.1.0",
-  "description": "Writing analytics and selective GitHub backups for Obsidian",
+  "name": "ink-garden-free",
+  "version": "1.0.0",
+  "description": "A local 3D orchard and writing calendar for Obsidian",
   "main": "main.js",
   "directories": {
     "test": "tests"
   },
   "scripts": {
     "build": "node build.cjs",
-    "test": "node --test tests/*.cjs"
+    "test": "npm run build && node --test tests/*.cjs"
   },
   "repository": {
     "type": "git",
@@ -23,16 +23,11 @@
   },
   "homepage": "https://github.com/b05u3/ink-garden#readme",
   "dependencies": {
-    "@noble/hashes": "^2.5.1",
-    "buffer": "^6.0.3",
-    "diff": "^9.0.0",
     "three": "^0.187.0"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
-    "happy-dom": "^21.0.4",
-    "obsidian": "^1.16.0",
-    "prettier": "^3.10.3"
+    "happy-dom": "^21.0.4"
   },
   "private": true
 }

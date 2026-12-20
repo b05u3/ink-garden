@@ -1,20 +1,16 @@
 const { Plugin, Notice, Platform, editorInfoField } = require("obsidian");
 const { EditorView } = require("@codemirror/view");
 const { day, fmt, added, logEdit } = require("./core");
-const { client } = require("./api");
 const Dashboard = require("./dashboard");
-const { account, Settings, titles } = require("./settings");
-const { auto, review, history } = require("./sync");
+const { Settings, titles } = require("./settings");
 const { language, t } = require("./ui");
-const TYPE = "ink-garden-calendar",
-  SIDE = "ink-garden-sidebar";
+const TYPE = "ink-garden-free-calendar",
+  SIDE = "ink-garden-free-sidebar";
 module.exports = class Garden extends Plugin {
   async onload() {
     this.data = Object.assign(
       {
         days: {},
-        user: "",
-        repo: "",
         goal: 500,
         weekStart: 1,
         weekGoal: 2500,
@@ -25,72 +21,29 @@ module.exports = class Garden extends Plugin {
         levels: [25, 50, 100],
         order: Object.keys(titles()),
         hidden: [],
-        bases: {},
-        interval: 0,
-        branch: "",
-        auth: Platform.isDesktopApp ? "cli" : "token",
-        exclude: "",
-        attach: false,
       },
       await this.loadData(),
     );
     language(this.data.lang);
-    for (const id of Object.keys(titles()))
-      if (!this.data.order.includes(id)) this.data.order.push(id);
+    const panels = Object.keys(titles());
+    const savedOrder = Array.isArray(this.data.order) ? this.data.order : [];
+    this.data.order = [...new Set([...savedOrder, ...panels])].filter((id) => panels.includes(id));
+    this.data.hidden = (Array.isArray(this.data.hidden) ? this.data.hidden : []).filter((id) => panels.includes(id));
     this.pending = Promise.resolve();
-    this.dirty = new Set();
-    this.changes = null;
     this.stopped = false;
     this.registerView(TYPE, (leaf) => new Dashboard(leaf, this));
     this.registerView(SIDE, (leaf) => new Dashboard(leaf, this, true));
-    this.addRibbonIcon("sprout", "Ink Garden", () => this.show());
+    this.addRibbonIcon("sprout", "Ink Garden Free", () => this.show());
     for (const [id, name, callback] of [
       ["open", t("Writing calendar", "Calendrier"), () => this.show()],
-      [
-        "explore",
-        t("Explore notes", "Explorer les notes"),
-        () =>
-          require("./explore").explore(
-            this,
-            this.app.workspace.getActiveFile(),
-          ),
-      ],
       ["sidebar", t("Sidebar widget", "Widget latéral"), () => this.show(true)],
-      ["github", t("Manage GitHub", "Gérer GitHub"), () => account(this)],
-      [
-        "push",
-        t("Review and push", "Vérifier et envoyer"),
-        () => this.review(),
-      ],
-      [
-        "pull",
-        t("Pull from GitHub", "Récupérer depuis GitHub"),
-        () => this.review(null, true),
-      ],
     ])
       this.addCommand({ id, name, callback });
-    this.addCommand({
-      id: "push-note",
-      name: t("Push current note", "Envoyer la note"),
-      editorCallback: (_, view) => this.review(view.file),
-    });
-    this.addCommand({
-      id: "history",
-      name: t("Note history", "Historique de la note"),
-      editorCallback: (_, view) => this.history(view.file.path),
-    });
     this.addSettingTab(new Settings(this.app, this));
     const { embed } = require("./garden");
-    const { tick, retreat } = require("./focus");
-    this.addCommand({
-      id: "secret-garden",
-      name: t("Secret garden", "Jardin secret"),
-      callback: () => retreat(this),
-    });
-    this.registerMarkdownCodeBlockProcessor("ink-garden", (s, el) =>
+    this.registerMarkdownCodeBlockProcessor("ink-garden-free", (s, el) =>
       embed(this, s, el),
     );
-    this.registerInterval(window.setInterval(() => tick(this), 1000));
     if (Platform.isDesktopApp) {
       this.status = this.addStatusBarItem();
       this.status.addClass("mod-clickable");
@@ -100,14 +53,6 @@ module.exports = class Garden extends Plugin {
     this.registerInterval(
       window.setInterval(() => {
         if (this.today !== day(new Date())) this.refresh();
-        const d = this.data;
-        if (!this.busy && d.interval && d.repo && Date.now() >= (d.next || 0)) {
-          d.next = Date.now() + d.interval * 60000;
-          this.save();
-          this.lock(() => auto(this)).catch(
-            (e) => new Notice("Ink Garden · " + e.message),
-          );
-        }
       }, 30000),
     );
     this.registerEditorExtension(
@@ -115,8 +60,8 @@ module.exports = class Garden extends Plugin {
         const file = u.state.field(editorInfoField, false)?.file;
         if (!u.docChanged || file?.extension !== "md") return;
         const n = u.transactions.reduce((a, tr) => a + added(tr), 0);
-        if (n) logEdit(this.data, file.path, n);
-        this.dirty.add(file.path);
+        if (!n) return;
+        logEdit(this.data, file.path, n);
         this.updateStatus();
         if (!this.timer)
           this.timer = setTimeout(() => {
@@ -129,28 +74,9 @@ module.exports = class Garden extends Plugin {
     this.app.workspace.onLayoutReady(() => {
       if (this.stopped) return;
       if (this.data.home) this.show();
-      const measure = () => {
-        if (!this.stopped) {
-          require("./insights").snapshots(this);
-          this.save();
-          this.refresh();
-        }
-      };
-      measure();
-      this.registerInterval(
-        window.setInterval(() => {
-          if (!this.data.sizes?.[day(new Date())]) measure();
-        }, 60000),
-      );
-      for (const event of ["create", "modify", "rename", "delete"])
-        this.registerEvent(
-          this.app.vault.on(event, (f) => {
-            if (f.extension) {
-              this.dirty.add(f.path);
-              this.updateStatus();
-            }
-          }),
-        );
+      // Invalidate the orchard after note creation, renaming or deletion.
+      for (const event of ["create", "rename", "delete"])
+        this.registerEvent(this.app.vault.on(event, () => this.refresh()));
     });
   }
   onunload() {
@@ -162,37 +88,8 @@ module.exports = class Garden extends Plugin {
       this.save();
     }
   }
-  api() {
-    return client(this.app, this.data.auth);
-  }
-  async lock(fn) {
-    if (this.busy)
-      throw Error(t("Operation in progress", "Opération en cours"));
-    this.busy = true;
-    try {
-      return await fn();
-    } finally {
-      this.busy = false;
-    }
-  }
-  statusText() {
-    const pending = this.dirty.size
-      ? this.dirty.size + t(" changed", " modifiés")
-      : this.changes === null
-        ? t("Check status", "Vérifier")
-        : this.changes + t(" unpushed", " à envoyer");
-    return (
-      pending +
-      " · " +
-      (this.data.interval ? this.data.interval + " min" : t("Manual", "Manuel"))
-    );
-  }
   updateStatus() {
-    this.status?.setText(
-      "🌱 " +
-        fmt(this.data.days[day(new Date())] || 0) +
-        (this.data.repo ? " · " + this.statusText() : ""),
-    );
+    this.status?.setText("🌱 " + fmt(this.data.days[day(new Date())] || 0));
   }
   refresh() {
     this.today = day(new Date());
@@ -209,12 +106,6 @@ module.exports = class Garden extends Plugin {
       await leaf.setViewState({ type, active: true });
     }
     await w.revealLeaf(leaf);
-  }
-  review(file, pull) {
-    return this.data.repo ? review(this, file, pull) : account(this);
-  }
-  history(path) {
-    return this.data.repo ? history(this, { path }) : account(this);
   }
   save() {
     const write = this.pending.then(() => this.saveData(this.data));

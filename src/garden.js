@@ -210,7 +210,7 @@ function embed(p, source, el) {
       now,
     );
   el.createEl("strong", {
-    text: "🌱 Ink Garden · " + fmt(s.total) + t(" words", " mots"),
+    text: "🌱 Ink Garden Free · " + fmt(s.total) + t(" words", " mots"),
   });
   const line = el.createDiv("ig-row");
   for (const [date, n] of s.series) {

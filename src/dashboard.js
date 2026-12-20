@@ -1,4 +1,4 @@
-const { ItemView, setIcon, Notice } = require("obsidian");
+const { ItemView, setIcon } = require("obsidian");
 const {
   day,
   parse,
@@ -9,14 +9,8 @@ const {
   shift,
 } = require("./core");
 const { button, dialog, t, date, picker, field } = require("./ui");
-const { account, settings, titles } = require("./settings");
-const { scan } = require("./sync");
-const {
-  renderStats,
-  annual,
-  vaultPanel,
-  previousMonth,
-} = require("./insights");
+const { settings, titles } = require("./settings");
+const { previousMonth } = require("./core");
 function detail(p, k) {
   dialog(p, date(parse(k)), (el) => {
     const r = p.data.activity[k],
@@ -39,8 +33,6 @@ function detail(p, k) {
         await p.app.workspace.getLeaf("tab").openFile(f);
       });
       line.createSpan({ text: fmt(count) });
-      if (p.data.repo)
-        button(line, t("History", "Historique"), () => p.history(path));
     }
     for (const s of r?.sessions || []) {
       const time = (x) =>
@@ -75,10 +67,10 @@ class Dashboard extends ItemView {
     this.period = mini ? "week" : "month";
   }
   getViewType() {
-    return this.mini ? "ink-garden-sidebar" : "ink-garden-calendar";
+    return this.mini ? "ink-garden-free-sidebar" : "ink-garden-free-calendar";
   }
   getDisplayText() {
-    return "Ink Garden";
+    return "Ink Garden Free";
   }
   getIcon() {
     return "sprout";
@@ -112,7 +104,7 @@ class Dashboard extends ItemView {
     box.addClass("ig-theme-" + (d.theme || "native"));
     const head = box.createDiv("ig-row");
     setIcon(head.createSpan("ig-icon"), "sprout");
-    head.createEl("h2", { text: "Ink Garden" });
+    head.createEl("h2", { text: "Ink Garden Free" });
     if (this.mini) {
       button(head, "↗", () => p.show());
       meter(box, t("Today", "Aujourd’hui"), d.days[now] || 0, d.goal);
@@ -145,22 +137,12 @@ class Dashboard extends ItemView {
         dialog(p, t("Preferences", "Préférences"), (el) => settings(p, el)),
       ).ariaLabel = t("Preferences", "Préférences");
     }
-    if (!this.mini) {
-      const tools = box.createDiv("ig-row ig-pro");
-      tools.createSpan({ text: t("Pro preview · €15", "Aperçu Pro · 15 €") });
-      button(tools, t("Resume", "Reprendre là où j’en étais"), () =>
-        require("./revisit").revisit(p),
-      );
-      button(tools, t("10-minute tidy", "Ranger en 10 min"), () =>
-        require("./revisit").revisit(p, true),
-      );
-    }
     if (!d.welcome && !this.mini) {
       const intro = box.createDiv("ig-panel");
       intro.createEl("p", {
         text: t(
-          "Write in a Markdown note, then select a day to see your notes and sessions. Set goals with ⚙. GitHub backups start in manual mode.",
-          "Écrivez dans une note Markdown puis choisissez un jour pour consulter vos notes et séances. Réglez vos objectifs avec ⚙. Sauvegardes manuelles par défaut.",
+          "Write in a Markdown note, then select a day to see your notes and sessions. Set goals with ⚙.",
+          "Écrivez dans une note Markdown puis choisissez un jour pour consulter vos notes et séances. Réglez vos objectifs avec ⚙.",
         ),
       });
       button(intro, t("Got it", "Compris"), () => {
@@ -233,7 +215,7 @@ class Dashboard extends ItemView {
     }
     const panels = box.createDiv("ig-panels");
     for (const id of this.mini
-      ? ["calendar", "github"]
+      ? ["calendar"]
       : d.order.filter((x) => !d.hidden.includes(x))) {
       const el = panels.createDiv("ig-panel ig-" + id);
       if (!this.mini) {
@@ -403,24 +385,7 @@ class Dashboard extends ItemView {
             ")",
         });
       }
-      if (id === "hours") renderStats(p, el, s);
-      if (id === "vault") vaultPanel(p, el);
-      if (id === "vault")
-        button(el, t("Explore notes", "Explorer les notes"), () =>
-          require("./explore").explore(p),
-        );
-      if (id === "folders") {
-        for (const [name, n] of s.folders) meter(el, name, n, s.total);
-        if (s.unknown)
-          meter(el, t("Unattributed", "Non attribués"), s.unknown, s.total);
-        if (!s.total) el.createSpan({ text: "—" });
-      }
       if (id === "records") {
-        button(
-          el,
-          t("Year in review", "Bilan annuel") + " · " + start.getFullYear(),
-          () => annual(p, start.getFullYear()),
-        );
         for (const [l, v] of [
           [t("Current streak", "Série actuelle"), rec.streak],
           [t("Longest streak", "Meilleure série"), rec.longest],
@@ -434,47 +399,6 @@ class Dashboard extends ItemView {
       }
       if (id === "garden") {
         require("./garden").garden(p, el, this);
-      }
-      if (id === "timer") this.updateClock = require("./focus").timer(p, el);
-      if (id === "github") {
-        button(
-          el,
-          t("Generate README & badge", "Générer le README et le badge"),
-          () => require("./report").preview(p),
-        );
-        const line = el.createDiv("ig-row");
-        if (d.repo) {
-          line.createSpan({
-            text:
-              d.repo + " / " + (d.branch || "default") + " · " + p.statusText(),
-            cls: "ig-desc",
-          });
-          button(line, t("Check", "Vérifier"), () => p.lock(() => scan(p)));
-          button(line, t("Pull", "Récupérer"), () => p.review(null, true));
-          button(line, t("Timeline", "Chronologie"), () =>
-            require("./timeline").timeline(p),
-          );
-          button(
-            line,
-            t("Review & push", "Vérifier et envoyer"),
-            () => p.review(),
-            true,
-          );
-        }
-        button(
-          line,
-          d.repo ? t("Manage", "Gérer") : t("Connect", "Connecter"),
-          () => account(p),
-        );
-        if (d.last?.repo === d.repo && d.last)
-          el.createEl("a", {
-            text:
-              t("Last push", "Dernier envoi") +
-              " · " +
-              new Date(d.last.time).toLocaleString(),
-            href: d.last.url,
-            cls: "external-link",
-          });
       }
     }
     root.scrollTop = old;
