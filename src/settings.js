@@ -2,6 +2,7 @@ const { PluginSettingTab, Platform, Notice } = require("obsidian");
 const { button, dialog, t, field, picker, language } = require("./ui");
 const { inspect, gh, validRepo, client } = require("./api");
 const { key, identity } = require("./sync");
+const { mountImport } = require("./import");
 function account(p) {
   dialog(p, "GitHub", async (el, m) => {
     const d = p.data;
@@ -188,6 +189,25 @@ function settings(p, el) {
   const d = p.data;
   el.empty();
   el.addClass("ig-modal");
+  mountImport(p, el.createDiv(), () => settings(p, el));
+  const firstDay = el.createEl("label", {
+    cls: "ig-field",
+    text: t("Week starts on", "Début de semaine"),
+  });
+  picker(
+    firstDay,
+    [
+      [1, t("Monday", "Lundi")],
+      [0, t("Sunday", "Dimanche")],
+      [6, t("Saturday", "Samedi")],
+    ],
+    d.weekStart,
+    (v) => {
+      d.weekStart = Number(v);
+      p.save();
+      p.refresh();
+    },
+  );
   picker(
     el,
     [

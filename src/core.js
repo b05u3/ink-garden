@@ -34,7 +34,7 @@ function added(tr) {
   });
   return n;
 }
-function periodBounds(today, period, anchor) {
+function periodBounds(today, period, anchor, weekStart = 1) {
   const d = anchor || today;
   if (period === "month")
     return [
@@ -42,8 +42,8 @@ function periodBounds(today, period, anchor) {
       new Date(d.getFullYear(), d.getMonth() + 1, 0, 12),
     ];
   if (period === "week") {
-    const monday = shift(d, -((d.getDay() + 6) % 7));
-    return [monday, shift(monday, 6)];
+    const first = shift(d, -((d.getDay() + 7 - weekStart) % 7));
+    return [first, shift(first, 6)];
   }
   if (period === "today") return [d, d];
   if (["3", "6", "rolling"].includes(period)) {

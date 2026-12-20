@@ -16,6 +16,7 @@ module.exports = class Garden extends Plugin {
         user: "",
         repo: "",
         goal: 500,
+        weekStart: 1,
         weekGoal: 2500,
         monthGoal: 10000,
         activity: {},
@@ -114,7 +115,6 @@ module.exports = class Garden extends Plugin {
           }),
         );
     });
-    if (!this.data.seeded || this.data.history === undefined) await this.seed();
   }
   onunload() {
     this.stopped = true;
@@ -178,44 +178,15 @@ module.exports = class Garden extends Plugin {
     return this.data.repo ? history(this, { path }) : account(this);
   }
   save() {
-    this.pending = this.pending
-      .then(() => this.saveData(this.data))
+    const write = this.pending.then(() => this.saveData(this.data));
+    this.pending = write
+      .then(() => true)
       .catch(
         () =>
           new Notice(
             "Ink Garden could not save writing data. Check vault permissions.",
           ),
       );
-    return this.pending;
-  }
-  async seed() {
-    const v = this.app.vault,
-      path = v.configDir + "/plugins/keep-the-rhythm/data.json";
-    try {
-      if (await v.adapter.exists(path)) {
-        const records = JSON.parse(await v.adapter.read(path)).stats
-          .dailyActivity;
-        const history = {};
-        for (const { date, changes } of records) {
-          if (!/^\d{4}-\d\d-\d\d$/.test(date) || date > day(new Date()))
-            continue;
-          const n = changes.reduce(
-            (sum, c) => sum + (Number.isInteger(c.w) ? Math.max(0, c.w) : 0),
-            0,
-          );
-          if (n) history[date] = (history[date] || 0) + n;
-        }
-        this.data.history = Object.keys(history).length;
-        this.data.days = { ...history, ...this.data.days };
-      }
-      this.data.history ??= 0;
-      this.data.seeded = true;
-      await this.save();
-      this.refresh();
-    } catch {
-      new Notice(
-        "Ink Garden could not load past writing. Tracking new edits only.",
-      );
-    }
+    return this.pending.then((result) => result === true);
   }
 };

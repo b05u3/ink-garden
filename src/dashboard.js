@@ -144,7 +144,7 @@ class Dashboard extends ItemView {
     let [start, end] =
       this.period === "custom"
         ? [parse(this.from || day(shift(today, -29))), parse(this.to || now)]
-        : periodBounds(today, this.period, this.anchor);
+        : periodBounds(today, this.period, this.anchor, d.weekStart);
     if (this.period === "custom") {
       const bar = box.createDiv("ig-row");
       const a = field(bar, t("From", "Du"), day(start), "date"),
@@ -172,7 +172,10 @@ class Dashboard extends ItemView {
       const bar = box.createDiv("ig-row ig-nav");
       const move = (delta) => {
         const x = shift(delta < 0 ? start : end, delta);
-        this.anchor = x >= periodBounds(today, this.period)[0] ? null : x;
+        this.anchor =
+          x >= periodBounds(today, this.period, null, d.weekStart)[0]
+            ? null
+            : x;
         this.draw();
       };
       button(bar, "‹", () => move(-1));
@@ -212,9 +215,12 @@ class Dashboard extends ItemView {
         else if (short)
           for (let i = 0; i < 7; i++)
             grid.createSpan({
-              text: date(shift(start, -((start.getDay() + 6) % 7) + i), {
-                weekday: "short",
-              }),
+              text: date(
+                shift(start, -((start.getDay() + 7 - d.weekStart) % 7) + i),
+                {
+                  weekday: "short",
+                },
+              ),
             });
         const footer = el.createDiv("ig-row"),
           caption = footer.createSpan({
@@ -224,7 +230,7 @@ class Dashboard extends ItemView {
         for (let i = 0; i < 5; i++) legend.createDiv("ig-cell ig-" + i);
         let last = -3;
         for (
-          let x = start, i = (start.getDay() + 6) % 7;
+          let x = start, i = (start.getDay() + 7 - d.weekStart) % 7;
           x <= end;
           x = shift(x, 1), i++
         ) {
@@ -291,7 +297,11 @@ class Dashboard extends ItemView {
           meter(
             el,
             name,
-            summarize(d, periodBounds(today, period)[0], today).total,
+            summarize(
+              d,
+              periodBounds(today, period, null, d.weekStart)[0],
+              today,
+            ).total,
             max,
           );
       }

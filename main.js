@@ -61,7 +61,7 @@ var require_core = __commonJS({
       });
       return n;
     }
-    function periodBounds(today, period, anchor) {
+    function periodBounds(today, period, anchor, weekStart = 1) {
       const d = anchor || today;
       if (period === "month")
         return [
@@ -69,8 +69,8 @@ var require_core = __commonJS({
           new Date(d.getFullYear(), d.getMonth() + 1, 0, 12)
         ];
       if (period === "week") {
-        const monday = shift(d, -((d.getDay() + 6) % 7));
-        return [monday, shift(monday, 6)];
+        const first = shift(d, -((d.getDay() + 7 - weekStart) % 7));
+        return [first, shift(first, 6)];
       }
       if (period === "today") return [d, d];
       if (["3", "6", "rolling"].includes(period)) {
@@ -6295,6 +6295,248 @@ var require_sync = __commonJS({
   }
 });
 
+// src/import.js
+var require_import = __commonJS({
+  "src/import.js"(exports2, module2) {
+    var { Notice: Notice2 } = require("obsidian");
+    var { button, dialog, field, t: t2 } = require_ui();
+    var { day: day2, parse, fmt: fmt2 } = require_core();
+    var sources = [
+      ["keep-the-rhythm", "Keep the Rhythm"],
+      ["calendar", "Calendar"]
+    ];
+    var positive = (n) => Number.isSafeInteger(n) && n > 0 && n <= 1e8;
+    var weekdays = { sunday: 0, monday: 1, saturday: 6 };
+    var weekLabel = (n) => ({
+      0: t2("Sunday", "Dimanche"),
+      1: t2("Monday", "Lundi"),
+      6: t2("Saturday", "Samedi")
+    })[n];
+    async function available(v) {
+      const result = [];
+      for (const [id, name] of sources) {
+        const dir = v.configDir + "/plugins/" + id, path = dir + "/data.json";
+        try {
+          const stat = await v.adapter.stat(path);
+          if (stat?.type === "file" && stat.size > 2 && await v.adapter.exists(dir + "/manifest.json"))
+            result.push({ id, name, path });
+        } catch {
+        }
+      }
+      return result;
+    }
+    function extract(id, json, today = day2(/* @__PURE__ */ new Date())) {
+      const days = /* @__PURE__ */ new Map(), settings = {};
+      const rhythm = id === "keep-the-rhythm";
+      if (!rhythm && id !== "calendar") return { days, settings };
+      const cfg = rhythm ? json?.settings : json;
+      const week = String(
+        rhythm ? cfg?.startOfTheWeek : cfg?.weekStart
+      ).toLowerCase();
+      if (Object.hasOwn(weekdays, week)) settings.weekStart = weekdays[week];
+      if (!rhythm) {
+        const n = cfg?.wordsPerDot;
+        if (positive(n)) settings.stops = [n, n * 2, n * 3];
+        return { days, settings };
+      }
+      if (cfg?.preferredUnit === "WORD") {
+        if (positive(cfg.dailyWritingGoal)) settings.goal = cfg.dailyWritingGoal;
+        const stops = cfg.heatmapConfig?.intensityStops;
+        const a = [stops?.low, stops?.medium, stops?.high];
+        if (a.every(positive) && a[0] < a[1] && a[1] < a[2]) settings.stops = a;
+      }
+      const colors = cfg?.heatmapConfig?.colors;
+      for (const mode of ["light", "dark"]) {
+        const color = colors?.[mode]?.[4];
+        if (typeof color === "string" && /^#[a-f0-9]{6}$/i.test(color))
+          settings[mode] = color;
+      }
+      const records = json?.stats?.dailyActivity;
+      if (!Array.isArray(records)) return { days, settings };
+      const seen = /* @__PURE__ */ new Set();
+      for (const row of records) {
+        const k = row?.date;
+        if (typeof k !== "string" || !/^\d{4}-\d\d-\d\d$/.test(k) || day2(parse(k)) !== k || k > today || !Array.isArray(row.changes))
+          continue;
+        const uid = JSON.stringify([k, row.filePath, row.id ?? row.changes]);
+        if (seen.has(uid)) continue;
+        seen.add(uid);
+        let count = 0;
+        for (const c of row.changes) if (positive(c?.w)) count += c.w;
+        if (!positive(count)) continue;
+        const r = days.get(k) || { total: 0, files: {} };
+        r.total += count;
+        const path = row.filePath;
+        if (typeof path === "string" && /\.md$/i.test(path) && !path.includes("\\") && path.split("/").every((x) => x && !x.startsWith(".")))
+          r.files[path] = (r.files[path] || 0) + count;
+        days.set(k, r);
+      }
+      return { days, settings };
+    }
+    function plan(data, days) {
+      const add = [], enrich = [];
+      for (const [k, r] of days) {
+        if (data.activity[k]) continue;
+        if (!Object.hasOwn(data.days, k)) add.push(k);
+        else if (data.days[k] === r.total && Object.keys(r.files).length)
+          enrich.push(k);
+      }
+      return { add, enrich };
+    }
+    function apply(data, source, choices) {
+      const { days, settings: s } = source;
+      const { add, enrich } = plan(data, days);
+      if (choices.history) {
+        for (const k of add) data.days[k] = days.get(k).total;
+        for (const k of [...add, ...enrich]) {
+          const files = days.get(k).files;
+          if (Object.keys(files).length)
+            data.activity[k] = { files: { ...files }, sessions: [] };
+        }
+      }
+      if (choices.goal && s.goal) data.goal = s.goal;
+      if (choices.weekStart && s.weekStart !== void 0)
+        data.weekStart = s.weekStart;
+      if (choices.stops && s.stops)
+        data.levels = s.stops.map((x) => 100 * x / data.goal);
+      if (["light", "dark"].includes(choices.color) && s[choices.color])
+        data.color = s[choices.color];
+      return choices.history ? add.length : 0;
+    }
+    function preview(p, source, refresh) {
+      dialog(p, source.name, async (el, m) => {
+        let parsed;
+        try {
+          const text = await p.app.vault.adapter.read(source.path);
+          parsed = extract(source.id, JSON.parse(text));
+        } catch {
+          el.setText(
+            t2(
+              "Source unavailable or unreadable.",
+              "Source indisponible ou illisible."
+            )
+          );
+          return;
+        }
+        const { days, settings: s } = parsed, d = p.data;
+        const { add, enrich } = plan(d, days);
+        const boxes = {};
+        const option = (id, label) => boxes[id] = field(el, label, false, "checkbox");
+        if (days.size) {
+          const words = add.reduce((sum, k) => sum + days.get(k).total, 0);
+          el.createEl("p", {
+            text: t2(
+              "Existing daily totals stay unchanged. Counts use positive word changes only.",
+              "Les totaux existants restent inchang\xE9s. Seuls les ajouts de mots sont compt\xE9s."
+            )
+          });
+          el.createEl("p", {
+            text: t2("New days", "Jours \xE0 ajouter") + " \xB7 " + add.length + " (+" + fmt2(words) + t2(" words", " mots") + ")"
+          });
+          if (enrich.length)
+            el.createEl("p", {
+              text: t2(
+                "Matching days with note details to add",
+                "Jours identiques \xE0 compl\xE9ter avec les noms des notes"
+              ) + " \xB7 " + enrich.length
+            });
+          if (add.length || enrich.length)
+            option(
+              "history",
+              t2(
+                "Writing history and note paths",
+                "Historique et chemins des notes"
+              )
+            );
+        }
+        if (s.goal)
+          option(
+            "goal",
+            t2("Daily goal", "Objectif quotidien") + " \xB7 " + d.goal + " \u2192 " + s.goal
+          );
+        if (s.weekStart !== void 0)
+          option(
+            "weekStart",
+            t2("First day", "D\xE9but de semaine") + " \xB7 " + weekLabel(d.weekStart) + " \u2192 " + weekLabel(s.weekStart)
+          );
+        if (s.stops)
+          option(
+            "stops",
+            t2("Heatmap thresholds", "Seuils de la grille") + " \xB7 " + s.stops.join(" / ") + t2(" words", " mots")
+          );
+        for (const mode of ["light", "dark"])
+          if (s[mode]) {
+            const check = option(
+              mode,
+              t2("Accent", "Couleur") + " \xB7 " + (mode === "light" ? t2("light", "clair") : t2("dark", "sombre")) + " " + s[mode]
+            );
+            check.onchange = () => {
+              if (check.checked && boxes[mode === "dark" ? "light" : "dark"])
+                boxes[mode === "dark" ? "light" : "dark"].checked = false;
+            };
+          }
+        if (!Object.keys(boxes).length) {
+          el.createEl("p", {
+            text: t2("Nothing to import.", "Aucune donn\xE9e \xE0 importer.")
+          });
+          return;
+        }
+        const row = el.createDiv("ig-row");
+        button(row, t2("Cancel", "Annuler"), () => m.close());
+        const confirm = button(
+          row,
+          t2("Import selection", "Importer la s\xE9lection"),
+          async () => {
+            const selected = Object.fromEntries(
+              Object.entries(boxes).map(([k, b]) => [k, b.checked])
+            );
+            if (!Object.values(selected).some(Boolean)) return;
+            selected.color = selected.dark ? "dark" : selected.light ? "light" : null;
+            const count = apply(d, parsed, selected);
+            const saved = await p.save();
+            p.refresh();
+            m.close();
+            refresh();
+            if (saved)
+              new Notice2(
+                t2(
+                  "Import complete. Days added: ",
+                  "Import termin\xE9. Jours ajout\xE9s : "
+                ) + count
+              );
+          },
+          true
+        );
+        confirm.disabled = true;
+        el.addEventListener(
+          "change",
+          () => confirm.disabled = !Object.values(boxes).some((b) => b.checked)
+        );
+      });
+    }
+    async function mountImport(p, slot, refresh) {
+      const list = await available(p.app.vault);
+      if (!list.length) return;
+      slot.createEl("h3", {
+        text: t2("Import from other plugins", "Importer depuis d\u2019autres extensions")
+      });
+      slot.createEl("p", {
+        text: t2(
+          "Preview the available data, then choose what to copy.",
+          "Consulte l\u2019aper\xE7u puis coche les donn\xE9es \xE0 copier."
+        )
+      });
+      for (const source of list)
+        button(
+          slot,
+          t2("Import from ", "Importer depuis ") + source.name,
+          () => preview(p, source, refresh)
+        );
+    }
+    module2.exports = { mountImport, available, extract, plan, apply };
+  }
+});
+
 // src/settings.js
 var require_settings = __commonJS({
   "src/settings.js"(exports2, module2) {
@@ -6302,6 +6544,7 @@ var require_settings = __commonJS({
     var { button, dialog, t: t2, field, picker, language: language2 } = require_ui();
     var { inspect, gh, validRepo, client: client2 } = require_api();
     var { key, identity } = require_sync();
+    var { mountImport } = require_import();
     function account2(p) {
       dialog(p, "GitHub", async (el, m) => {
         const d = p.data;
@@ -6487,6 +6730,25 @@ var require_settings = __commonJS({
       const d = p.data;
       el.empty();
       el.addClass("ig-modal");
+      mountImport(p, el.createDiv(), () => settings(p, el));
+      const firstDay = el.createEl("label", {
+        cls: "ig-field",
+        text: t2("Week starts on", "D\xE9but de semaine")
+      });
+      picker(
+        firstDay,
+        [
+          [1, t2("Monday", "Lundi")],
+          [0, t2("Sunday", "Dimanche")],
+          [6, t2("Saturday", "Samedi")]
+        ],
+        d.weekStart,
+        (v) => {
+          d.weekStart = Number(v);
+          p.save();
+          p.refresh();
+        }
+      );
       picker(
         el,
         [
@@ -6776,7 +7038,7 @@ var require_dashboard = __commonJS({
           });
         }
         const short = ["month", "week", "today"].includes(this.period);
-        let [start, end] = this.period === "custom" ? [parse(this.from || day2(shift(today, -29))), parse(this.to || now)] : periodBounds(today, this.period, this.anchor);
+        let [start, end] = this.period === "custom" ? [parse(this.from || day2(shift(today, -29))), parse(this.to || now)] : periodBounds(today, this.period, this.anchor, d.weekStart);
         if (this.period === "custom") {
           const bar = box.createDiv("ig-row");
           const a = field(bar, t2("From", "Du"), day2(start), "date"), b = field(bar, t2("To", "Au"), day2(end), "date");
@@ -6796,7 +7058,7 @@ var require_dashboard = __commonJS({
           const bar = box.createDiv("ig-row ig-nav");
           const move = (delta) => {
             const x = shift(delta < 0 ? start : end, delta);
-            this.anchor = x >= periodBounds(today, this.period)[0] ? null : x;
+            this.anchor = x >= periodBounds(today, this.period, null, d.weekStart)[0] ? null : x;
             this.draw();
           };
           button(bar, "\u2039", () => move(-1));
@@ -6828,16 +7090,19 @@ var require_dashboard = __commonJS({
             else if (short)
               for (let i = 0; i < 7; i++)
                 grid.createSpan({
-                  text: date(shift(start, -((start.getDay() + 6) % 7) + i), {
-                    weekday: "short"
-                  })
+                  text: date(
+                    shift(start, -((start.getDay() + 7 - d.weekStart) % 7) + i),
+                    {
+                      weekday: "short"
+                    }
+                  )
                 });
             const footer = el.createDiv("ig-row"), caption = footer.createSpan({
               text: t2("Select a day", "Choisir un jour")
             }), legend = footer.createDiv("ig-legend");
             for (let i = 0; i < 5; i++) legend.createDiv("ig-cell ig-" + i);
             let last = -3;
-            for (let x = start, i = (start.getDay() + 6) % 7; x <= end; x = shift(x, 1), i++) {
+            for (let x = start, i = (start.getDay() + 7 - d.weekStart) % 7; x <= end; x = shift(x, 1), i++) {
               const k = day2(x), n = d.days[k] || 0, col = Math.floor(i / 7) + 1;
               if (!short && (x.getDate() === 1 || +x === +start) && col - last >= 4) {
                 const month = grid.createSpan({
@@ -6887,7 +7152,11 @@ var require_dashboard = __commonJS({
               meter(
                 el,
                 name,
-                summarize(d, periodBounds(today, period)[0], today).total,
+                summarize(
+                  d,
+                  periodBounds(today, period, null, d.weekStart)[0],
+                  today
+                ).total,
                 max
               );
           }
@@ -7028,6 +7297,7 @@ module.exports = class Garden extends Plugin {
         user: "",
         repo: "",
         goal: 500,
+        weekStart: 1,
         weekGoal: 2500,
         monthGoal: 1e4,
         activity: {},
@@ -7126,7 +7396,6 @@ module.exports = class Garden extends Plugin {
           })
         );
     });
-    if (!this.data.seeded || this.data.history === void 0) await this.seed();
   }
   onunload() {
     this.stopped = true;
@@ -7179,40 +7448,13 @@ module.exports = class Garden extends Plugin {
     return this.data.repo ? history(this, { path }) : account(this);
   }
   save() {
-    this.pending = this.pending.then(() => this.saveData(this.data)).catch(
+    const write = this.pending.then(() => this.saveData(this.data));
+    this.pending = write.then(() => true).catch(
       () => new Notice(
         "Ink Garden could not save writing data. Check vault permissions."
       )
     );
-    return this.pending;
-  }
-  async seed() {
-    const v = this.app.vault, path = v.configDir + "/plugins/keep-the-rhythm/data.json";
-    try {
-      if (await v.adapter.exists(path)) {
-        const records = JSON.parse(await v.adapter.read(path)).stats.dailyActivity;
-        const history2 = {};
-        for (const { date, changes } of records) {
-          if (!/^\d{4}-\d\d-\d\d$/.test(date) || date > day(/* @__PURE__ */ new Date()))
-            continue;
-          const n = changes.reduce(
-            (sum, c) => sum + (Number.isInteger(c.w) ? Math.max(0, c.w) : 0),
-            0
-          );
-          if (n) history2[date] = (history2[date] || 0) + n;
-        }
-        this.data.history = Object.keys(history2).length;
-        this.data.days = { ...history2, ...this.data.days };
-      }
-      this.data.history ??= 0;
-      this.data.seeded = true;
-      await this.save();
-      this.refresh();
-    } catch {
-      new Notice(
-        "Ink Garden could not load past writing. Tracking new edits only."
-      );
-    }
+    return this.pending.then((result) => result === true);
   }
 };
 /*! Bundled license information:

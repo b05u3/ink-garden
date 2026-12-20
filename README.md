@@ -1,10 +1,19 @@
-# Ink Garden 2.0
+# Ink Garden 2.1
 
 A private Obsidian plugin for writing analytics and selective GitHub backups. Requires Obsidian 1.11.4 or newer. English and French are available in preferences.
 
 ## Install and upgrade
 
 Copy main.js, styles.css and manifest.json from the private release into .obsidian/plugins/ink-garden/ in the vault. Keep data.json in place. Disable and re-enable Ink Garden, or restart Obsidian. The same three files work in a mobile vault. Use the sprout or search for Ink Garden in the command palette.
+
+## Optional import
+
+Open Settings → Ink Garden. When a supported plugin has a local data file, choose **Import from** next to its name. Opening settings checks file availability only. The preview reads the selected local file. Check the items you want and confirm with **Import selection**. Nothing is imported at startup.
+
+- Keep the Rhythm supplies positive daily word changes, note paths, a word goal, week start, accent color and intensity thresholds when available. Existing daily totals are preserved. Missing note details can be filled in when the totals match. Sessions are not inferred.
+- Calendar supplies a supported explicit week start and can convert words per dot to three heatmap thresholds at one, two and three times that interval.
+
+The source plugins are never modified. Repeating an import does not add the same day twice.
 
 ## Writing
 

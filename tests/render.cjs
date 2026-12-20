@@ -27,6 +27,7 @@ proto.setText = function (s) {
   this.textContent = s;
 };
 const mock = {
+  Notice: class {},
   Plugin: class {},
   ItemView: class {},
   Modal: class {
@@ -37,7 +38,12 @@ const mock = {
     }
     setTitle() {}
     open() {
+      mock.dialog = this;
+      doc.body.append(this.contentEl);
       this.onOpen();
+    }
+    close() {
+      this.closed = true;
     }
   },
   PluginSettingTab: class {},
@@ -62,12 +68,19 @@ async function run() {
     views = {};
   p.app = {
     workspace: { getLeavesOfType: () => [], onLayoutReady() {} },
-    vault: {},
+    vault: {
+      adapter: {
+        exists() {
+          throw Error("unexpected lookup");
+        },
+        read() {
+          throw Error("unexpected read");
+        },
+      },
+    },
   };
   Object.assign(p, {
     loadData: async () => ({
-      seeded: true,
-      history: 1,
       repo: "user/test",
       days: { "2025-01-01": 123 },
     }),
@@ -76,9 +89,13 @@ async function run() {
     registerEditorExtension() {},
     addRibbonIcon() {},
     addCommand() {},
-    addSettingTab() {},
+    addSettingTab(tab) {
+      this.tab = tab;
+    },
+    saveData: async () => {},
   });
   await p.onload();
+  assert.equal(p.data.seeded, undefined);
   for (const key of Object.keys(views)) {
     const view = views[key](leaf),
       root = (view.contentEl = doc.createElement("div"));
@@ -105,6 +122,48 @@ async function run() {
         assert.equal(root.querySelector(".ig-stats strong").textContent, "123");
     }
   }
+  const el = (p.tab.containerEl = doc.createElement("div"));
+  let reads = 0,
+    installed = false;
+  p.app.vault.adapter = {
+    stat: async (path) =>
+      installed && path.includes("keep-the-rhythm")
+        ? { type: "file", size: 500 }
+        : null,
+    exists: async () => true,
+    read: async () => {
+      reads++;
+      return JSON.stringify({
+        settings: { dailyWritingGoal: 720, preferredUnit: "WORD" },
+      });
+    },
+  };
+  const wait = () => new Promise((resolve) => setImmediate(resolve));
+  const source = () =>
+    [...el.querySelectorAll("button")].find((b) =>
+      b.textContent.includes("Keep the Rhythm"),
+    );
+  p.tab.display();
+  await wait();
+  assert(!source());
+  installed = true;
+  p.tab.display();
+  await wait();
+  assert(source());
+  assert.equal(reads, 0);
+  source().click();
+  await wait();
+  assert.equal(reads, 1);
+  assert.equal(p.data.goal, 500);
+  const preview = mock.dialog.contentEl;
+  const accept = preview.querySelector(".mod-cta");
+  assert(accept.disabled);
+  preview.querySelector("input").click();
+  assert(!accept.disabled);
+  accept.click();
+  await wait();
+  assert.equal(p.data.goal, 720);
+  assert.equal(reads, 1);
   win.close();
 }
 run().catch((e) => {
