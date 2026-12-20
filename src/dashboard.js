@@ -1,3 +1,4 @@
+const { locale } = require("./locale");
 const { ItemView, setIcon, Notice } = require("obsidian");
 const {
   day,
@@ -44,7 +45,7 @@ function detail(p, k) {
     }
     for (const s of r?.sessions || []) {
       const time = (x) =>
-        new Date(x).toLocaleTimeString([], {
+        new Date(x).toLocaleTimeString(locale(), {
           hour: "2-digit",
           minute: "2-digit",
         });
@@ -470,7 +471,7 @@ class Dashboard extends ItemView {
             text:
               t("Last push", "Dernier envoi") +
               " · " +
-              new Date(d.last.time).toLocaleString(),
+              new Date(d.last.time).toLocaleString(locale()),
             href: d.last.url,
             cls: "external-link",
           });

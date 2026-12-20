@@ -1,16 +1,7 @@
 const { Modal, Notice } = require("obsidian");
-let lang = "en";
-function language(l) {
-  lang =
-    l === "auto"
-      ? globalThis.navigator?.language?.startsWith("fr")
-        ? "fr"
-        : "en"
-      : l;
-}
-const t = (en, fr) => (lang === "fr" ? fr : en);
+const { language, t, locale } = require("./locale");
 const date = (d, options = { dateStyle: "medium" }) =>
-  d.toLocaleDateString(t("en-GB", "fr-FR"), options);
+  d.toLocaleDateString(locale(), options);
 function button(el, label, action, cta = false) {
   const b = el.createEl("button", { text: label, cls: cta ? "mod-cta" : "" });
   b.onclick = async () => {

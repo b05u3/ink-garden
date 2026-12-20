@@ -120,6 +120,7 @@ async function run() {
     saveData: async () => {},
   });
   await p.onload();
+  assert.equal(p.data.lang, "en");
   const embedded = doc.createElement("div");
   p.embed("month", embedded);
   assert(embedded.querySelector(".ig-cell"));
@@ -142,7 +143,7 @@ async function run() {
     view.draw();
     const currentFolders = [...root.querySelectorAll(".ig-trees button")];
     const fiction = currentFolders.find((b) => b.textContent.startsWith("Fiction ·"));
-    assert.match(fiction.textContent, /1[,.\s]?000 (?:words added|mots ajoutés)/);
+    assert.match(fiction.textContent, /1,000 words added/);
     fiction.click();
     assert.deepEqual([...root.querySelectorAll(".ig-folder-notes button")].map((b) => b.textContent), ["a.md", "b.md"]);
     assert(!root.querySelector(".ig-butterfly"));

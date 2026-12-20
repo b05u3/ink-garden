@@ -238,9 +238,9 @@ function settings(p, el) {
   picker(
     el,
     [
-      ["auto", "Auto"],
       ["en", "English"],
       ["fr", "Français"],
+      ["auto", "Auto"],
     ],
     d.lang,
     (v) => {
@@ -250,7 +250,7 @@ function settings(p, el) {
       p.refresh();
       settings(p, el);
     },
-  );
+  ).ariaLabel = t("Language", "Langue");
   const change = (e, k, fn) =>
     (e.onchange = () => {
       d[k] = fn(e);

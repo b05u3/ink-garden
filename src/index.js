@@ -20,7 +20,7 @@ module.exports = class Garden extends Plugin {
         weekGoal: 2500,
         monthGoal: 10000,
         activity: {},
-        lang: "auto",
+        lang: "en",
         color: "#25b76e",
         levels: [25, 50, 100],
         order: Object.keys(titles()),

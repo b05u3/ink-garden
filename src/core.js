@@ -1,3 +1,5 @@
+const { locale } = require("./locale");
+
 const day = (d) =>
   [
     d.getFullYear(),
@@ -7,7 +9,7 @@ const day = (d) =>
 function shift(d, n) {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12);
 }
-const fmt = (n) => n.toLocaleString();
+const fmt = (n) => n.toLocaleString(locale());
 const words = (s) =>
   (s.match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}'’]*/gu) || []).length;
 function added(tr) {

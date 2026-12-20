@@ -1,3 +1,4 @@
+const { locale } = require("./locale");
 const { Buffer } = require("buffer");
 const { Notice, MarkdownView } = require("obsidian");
 const { diffLines } = require("diff");
@@ -392,7 +393,7 @@ function history(p, file) {
     for (const c of commits)
       button(
         el,
-        new Date(c.commit.author.date).toLocaleString() +
+        new Date(c.commit.author.date).toLocaleString(locale()) +
           " · " +
           c.commit.message.split("\n")[0],
         async () => {

@@ -1,3 +1,4 @@
+const { locale } = require("./locale");
 const { t, button, field, dialog } = require("./ui");
 const { inspect } = require("./api");
 const { identity, fetchBlob, eligible } = require("./sync");
@@ -84,7 +85,7 @@ function timeline(p) {
         for (const commit of commits)
           button(
             list,
-            new Date(commit.commit.committer.date).toLocaleString() +
+            new Date(commit.commit.committer.date).toLocaleString(locale()) +
               " · " +
               commit.commit.message.split("\n")[0],
             async () => {
