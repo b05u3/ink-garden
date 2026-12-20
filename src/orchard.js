@@ -190,7 +190,7 @@ function makeLandscape(scene, items, season) {
     ["#43894e", "#82af36", "#389f70", "#66a640"],
     ["#d76f32", "#e8a335", "#b94328", "#76913b"],
   ];
-  items.forEach(({ path, count }, i) => {
+  items.forEach(({ path, count, target }, i) => {
     const [x, y, z] = sites[i],
       seed = seedFor(path),
       random = rng(seed);
@@ -199,8 +199,9 @@ function makeLandscape(scene, items, season) {
     const base = new Vector3(x, y, z),
       pos = (a, b, c) =>
         base.clone().add(new Vector3(a, b, c).multiplyScalar(scale));
+    const reached = target > 0 && count >= target;
     const bark = "#805436",
-      tint = palettes[season][seed % 4];
+      tint = reached ? "#f5c46e" : palettes[season][seed % 4];
     tree.branch(pos(0, -0.17, 0), pos(0, 1.71, 0), 0.145, bark, random, trunk);
     for (let j = 0; j < 4; j++) {
       const a = j * 1.57 + seed;
@@ -220,7 +221,7 @@ function makeLandscape(scene, items, season) {
           pos(0, 0.6 + j * 0.43, 0),
           pos(0, 1.94 + j * 0.39, 0),
           w,
-          ["#145746", "#206953", "#318263", "#63a874"][j],
+          (reached ? ["#b4742c", "#ce9441", "#e7ae54", "#f7cb76"] : ["#145746", "#206953", "#318263", "#63a874"])[j],
           random,
           cone,
         );

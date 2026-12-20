@@ -135,6 +135,16 @@ async function run() {
     assert.doesNotMatch(root.textContent, /Pro preview · €15|Aperçu Pro · 15 €/i);
     assert.equal(root.querySelectorAll(".ig-pro button").length, 2);
     assert(root.querySelector(".ig-scene canvas"));
+    const replay = [...root.querySelectorAll("button")].find((b) => b.textContent === "Garden Replay");
+    assert(replay);
+    replay.click();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert(mock.dialog.contentEl.querySelector(".ig-replay-art svg"));
+    const slider = mock.dialog.contentEl.querySelector('input[type="range"]');
+    assert.equal(slider.max, "6");
+    slider.value = "0";
+    slider.dispatchEvent(new win.Event("input"));
+    assert.equal(slider.value, "0");
     const folderButtons = [...root.querySelectorAll(".ig-trees button")];
     assert.equal(folderButtons.length, 3, "one tree per Markdown folder including root");
     assert(folderButtons.some((b) => b.textContent.startsWith("Fiction · 2 notes")));
@@ -145,7 +155,7 @@ async function run() {
     const fiction = currentFolders.find((b) => b.textContent.startsWith("Fiction ·"));
     assert.match(fiction.textContent, /1,000 words added/);
     fiction.click();
-    assert.deepEqual([...root.querySelectorAll(".ig-folder-notes button")].map((b) => b.textContent), ["a.md", "b.md"]);
+    assert.deepEqual([...root.querySelectorAll(".ig-folder-notes button")].map((b) => b.textContent).filter((label) => label !== "Save goal"), ["a.md", "b.md"]);
     assert(!root.querySelector(".ig-butterfly"));
     assert.equal(
       root.querySelectorAll(".ig-panels>.ig-panel").length,

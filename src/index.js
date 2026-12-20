@@ -20,6 +20,7 @@ module.exports = class Garden extends Plugin {
         weekGoal: 2500,
         monthGoal: 10000,
         activity: {},
+        folderTargets: {},
         lang: "en",
         color: "#25b76e",
         levels: [25, 50, 100],
@@ -56,6 +57,8 @@ module.exports = class Garden extends Plugin {
           ),
       ],
       ["sidebar", t("Sidebar widget", "Widget latéral"), () => this.show(true)],
+      ["garden-replay", t("Garden Replay", "Replay du verger"), () => require("./replay").replay(this)],
+      ["github-health", t("Backup Health", "État des sauvegardes"), () => require("./health").backupHealth(this)],
       ["github", t("Manage GitHub", "Gérer GitHub"), () => account(this)],
       [
         "push",

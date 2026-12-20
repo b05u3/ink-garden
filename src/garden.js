@@ -1,5 +1,5 @@
 const { day, fmt, periodBounds, summarize, records, parse } = require("./core");
-const { button, t } = require("./ui");
+const { button, field, t } = require("./ui");
 
 function progress(d, now = new Date()) {
   const today = d.days[day(now)] || 0;
@@ -33,7 +33,7 @@ function plants(d, files) {
   const folders = new Map();
   for (const f of files) {
     const path = f.parent?.path || "/";
-    if (!folders.has(path)) folders.set(path, { path, notes: [], count: 0 });
+    if (!folders.has(path)) folders.set(path, { path, notes: [], count: 0, target: folderTarget(d, path) });
     const folder = folders.get(path);
     folder.notes.push(f);
     folder.count += counts.get(f.path) || 0;
@@ -44,6 +44,21 @@ function plants(d, files) {
     a.path === b.path ? 0 : a.path === "/" ? -1 : b.path === "/" ? 1 :
       a.path.localeCompare(b.path),
   );
+}
+function folderTarget(d, path) {
+  const value = Number(Object.hasOwn(d.folderTargets || {}, path) ? d.folderTargets[path] : 0);
+  return Number.isInteger(value) && value > 0 && value <= 10000000 ? value : 0;
+}
+function setFolderTarget(d, path, value) {
+  const targets = new Map(Object.entries(d.folderTargets || {}));
+  if (value === "") targets.delete(path);
+  else {
+    const n = Number(value);
+    if (!Number.isInteger(n) || n < 1 || n > 10000000)
+      throw Error(t("Enter a whole number from 1 to 10,000,000.", "Saisissez un entier entre 1 et 10 000 000."));
+    targets.set(path, n);
+  }
+  d.folderTargets = Object.fromEntries(targets);
 }
 function garden(p, el, view) {
   const d = p.data,
@@ -61,6 +76,7 @@ function garden(p, el, view) {
       text: (n >= max ? "✓ " : "○ ") + name + " · " + fmt(n) + " / " + fmt(max),
     });
 
+  button(panel, t("Garden Replay", "Replay du verger"), () => require("./replay").replay(p));
   const all = plants(d, p.app.vault.getMarkdownFiles());
   if (!all.length) {
     view.clearOrchard();
@@ -88,7 +104,7 @@ function garden(p, el, view) {
   const sceneKey = JSON.stringify([
     now.getMonth(),
     t("en", "fr"),
-    ...pageItems.map(({ path, count, notes }) => [path, count, notes.map((f) => f.path)]),
+    ...pageItems.map(({ path, count, target, notes }) => [path, count, target, notes.map((f) => f.path)]),
   ]);
   const cache = view.orchardCache;
   if (
@@ -104,10 +120,10 @@ function garden(p, el, view) {
   const scene = panel.createDiv("ig-scene");
   const label = (path) => path === "/" ? t("Vault root", "Racine du coffre") : path;
   const folderLabel = (i) => {
-    const { path, count, notes } = pageItems[i];
+    const { path, count, notes, target } = pageItems[i];
     return label(path) + " · " + fmt(notes.length) +
       (notes.length === 1 ? t(" note", " note") : t(" notes", " notes")) +
-      " · " + fmt(count) + t(" words added", " mots ajoutés");
+      " · " + fmt(count) + t(" words added", " mots ajoutés") + (target && count >= target ? t(" · Goal reached", " · Objectif atteint") : "");
   };
   const canvas = scene.createEl("canvas");
   canvas.ariaLabel = t(
@@ -131,6 +147,22 @@ function garden(p, el, view) {
     view.selectedGardenFolder = folder.path;
     details.empty();
     details.createEl("h4", { text: folderLabel(i) });
+    const targetLine = details.createDiv("ig-row");
+    if (folder.target) {
+      const percent = Math.floor(folder.count / folder.target * 100);
+      targetLine.createSpan({ cls: "ig-desc", text: t("Folder goal: ", "Objectif du dossier : ") + fmt(folder.count) + " / " + fmt(folder.target) + " (" + fmt(percent) + "%)" });
+    }
+    const input = field(targetLine, t("Word goal", "Objectif en mots"), "number");
+    input.min = "1";
+    input.max = "10000000";
+    input.step = "1";
+    input.value = folder.target ? String(folder.target) : "";
+    input.placeholder = t("No goal", "Aucun objectif");
+    button(targetLine, t("Save goal", "Enregistrer l’objectif"), async () => {
+      setFolderTarget(d, folder.path, input.value);
+      await p.save();
+      p.refresh();
+    });
     for (const file of folder.notes)
       button(details, file.basename ?? file.path.split("/").pop(), () =>
         p.app.workspace.getLeaf("tab").openFile(file),
@@ -225,4 +257,4 @@ function embed(p, source, el) {
   }
   button(el, t("Open", "Ouvrir"), () => p.show());
 }
-module.exports = { garden, embed, plants, progress };
+module.exports = { garden, embed, plants, progress, folderTarget, setFolderTarget };

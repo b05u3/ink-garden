@@ -696,3 +696,8 @@
   content: "❧ ";
   color: #6b9964;
 }
+
+.ig-replay-art { margin: 0.75rem 0; }
+.ig-replay-art svg { width: 100%; height: auto; display: block; }
+.ig-folder-notes .ig-row { margin-bottom: 0.5rem; }
+.ig-folder-notes input[type="number"] { max-width: 9em; margin-inline-start: 0.4em; }

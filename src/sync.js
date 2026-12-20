@@ -49,12 +49,14 @@ const label = (k) =>
     conflict: t("Conflict", "Conflit"),
     deleted: t("Missing on GitHub", "Absent de GitHub"),
   })[k];
-async function scan(p) {
+async function scan(p, { record = true } = {}) {
   const d = p.data,
     config = identity(d),
     v = p.app.vault;
   const target = await inspect(p.api(), d.repo, d.user, d.branch);
-  const bases = (d.bases[key(target)] ??= {});
+  const baseKey = key(target);
+  const bases = record ? (d.bases[baseKey] ??= {}) : { ...(d.bases[baseKey] || {}) };
+  let matched = 0, unsupported = 0;
   const rows = [],
     local = new Map();
   for (const f of v.getFiles()) {
@@ -63,14 +65,15 @@ async function scan(p) {
     const path = f.path,
       remote = target.files.get(path);
     local.set(path.toLowerCase(), path);
-    if (remote && !["100644", "100755"].includes(remote.mode)) continue;
+    if (remote && !["100644", "100755"].includes(remote.mode)) { unsupported++; continue; }
     const sha =
       f.stat.size > limit
         ? "oversize"
         : blob(Buffer.from(await v.readBinary(f)));
     const kind = classify(bases[path], sha, remote?.sha);
     if (kind === "same") {
-      bases[path] = sha;
+      matched++;
+      if (record) bases[path] = sha;
       continue;
     }
     rows.push({ path, sha, remote, kind, size: f.stat.size });
@@ -84,7 +87,8 @@ async function scan(p) {
       rows.push({ path, remote, kind: "remote" });
   }
   if (identity(d) !== config) throw changed();
-  const state = { target, config, rows, bases };
+  const state = { target, config, rows, bases, matched, unsupported };
+  if (!record) return state;
   p.changes = rows.filter((r) => r.sha && r.kind !== "remote").length;
   p.dirty.clear();
   p.refresh();

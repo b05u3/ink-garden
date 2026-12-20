@@ -449,6 +449,7 @@ class Dashboard extends ItemView {
               d.repo + " / " + (d.branch || "default") + " · " + p.statusText(),
             cls: "ig-desc",
           });
+          button(line, t("Backup Health", "État des sauvegardes"), () => require("./health").backupHealth(p));
           button(line, t("Check", "Vérifier"), () => p.lock(() => scan(p)));
           button(line, t("Pull", "Récupérer"), () => p.review(null, true));
           button(line, t("Timeline", "Chronologie"), () =>

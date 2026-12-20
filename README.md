@@ -10,6 +10,12 @@ Ink Garden starts as a one-time paid download on [Payhip](https://payhip.com/b/n
 
 If you want to share Ink Garden during the paid launch, please share the Payhip page rather than forwarding the ZIP.
 
+### New in Premium
+
+- **Garden Replay:** watch up to 12 of your most active folders grow over the last 7 or 30 days. Playback uses words recorded in that period. Save an SVG frame without folder names, note titles, text, paths, or dates. The image does include aggregate word totals.
+- **Folder goals:** open a folder tree to set a word target. It uses the writing activity attributed to the folder’s current notes; once reached, the tree turns gold. Clear the number and save to remove the target.
+- **Backup Health:** compare the vault with the selected GitHub branch without uploading, restoring, or recording a baseline. See identical files, pending changes, conflicts, skipped entries, and the branch snapshot. The recovery timeline remains available separately. A health check is not a full restore test.
+
 ### The orchard
 
 Each tree represents a folder with direct Markdown notes. Click one to browse its notes. The tree grows with the words tracked across those notes, and subfolders grow their own trees. Drag horizontally to rotate and use the zoom or reset controls. On devices without WebGL 2 the same notes are accessible in a list. No 3D assets are downloaded.
@@ -78,6 +84,12 @@ Use Node.js 22+ and npm. Run npm ci --legacy-peer-deps, npm run build, then npm 
 Ink Garden est disponible en achat unique sur [Payhip](https://payhip.com/b/nDU3C), sans abonnement. Dès que les ventes cumulées auront atteint **100 €**, la version complète deviendra gratuite. Les dons seront alors facultatifs et ne conditionneront l’accès à aucune fonctionnalité.
 
 Pendant le lancement payant, partagez le lien Payhip plutôt que le fichier ZIP.
+
+### Nouveautés Premium
+
+- **Replay du verger :** regardez jusqu’à 12 dossiers parmi les plus actifs grandir sur 7 ou 30 jours. Le replay utilise les mots ajoutés durant la période. Exportez une image SVG sans noms de dossiers, titres, contenu, chemins de notes ni dates. Elle affiche le total de mots.
+- **Objectifs par dossier :** ouvrez un arbre pour fixer un objectif en mots. Quand l’activité des notes actuelles du dossier atteint l’objectif, l’arbre devient doré. Effacez le nombre puis enregistrez pour retirer l’objectif.
+- **État des sauvegardes :** comparez votre coffre à la branche GitHub choisie sans envoyer de fichier, restaurer de note ni modifier la référence locale. Vérifiez le dernier instantané, les fichiers identiques, les modifications, les conflits et les éléments ignorés. La chronologie de restauration reste accessible séparément. Cette vérification ne remplace pas un essai de restauration.
 
 ### Le verger
 
