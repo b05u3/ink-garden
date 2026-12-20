@@ -1,24 +1,113 @@
-const assert=require("node:assert/strict")
-const src=require('fs').readFileSync(require('node:path').join(__dirname,'..','main.js'),'utf8')
-class El{
- constructor(){this.children=[];this.style={}}
- empty(){this.children=[]}
- querySelector(){return null}
- addClass(){}
- createEl(tag,opt={}){const e=new El();e.text=opt.text;e.cls=opt.cls;this.children.push(e);return e}
- createDiv(cls){return this.createEl('div',{cls})}
- createSpan(opt){return this.createEl('span',opt)}
- setText(t){this.text=t}
- add(){}
+const assert = require("node:assert/strict");
+const { Window } = require("happy-dom");
+const win = new Window(),
+  doc = win.document;
+const proto = win.HTMLElement.prototype;
+proto.createEl = function (tag, opts = {}) {
+  const el = doc.createElement(tag);
+  this.append(el);
+  if (opts.cls) el.className = opts.cls;
+  if (opts.text) el.textContent = opts.text;
+  for (const name of ["type", "value"]) if (opts[name]) el[name] = opts[name];
+  return el;
+};
+proto.createDiv = function (cls) {
+  return this.createEl("div", typeof cls === "string" ? { cls } : cls);
+};
+proto.createSpan = function (cls) {
+  return this.createEl("span", typeof cls === "string" ? { cls } : cls);
+};
+proto.addClass = function (s) {
+  this.classList.add(s);
+};
+proto.empty = function () {
+  this.replaceChildren();
+};
+proto.setText = function (s) {
+  this.textContent = s;
+};
+const mock = {
+  Plugin: class {},
+  ItemView: class {},
+  Modal: class {
+    constructor() {
+      this.contentEl = doc.createDiv
+        ? doc.createDiv()
+        : doc.createElement("div");
+    }
+    setTitle() {}
+    open() {
+      this.onOpen();
+    }
+  },
+  PluginSettingTab: class {},
+  Platform: { isDesktopApp: false },
+  setIcon() {},
+};
+const plugin = {};
+const cm = { EditorView: { updateListener: { of: (f) => f } } };
+new Function(
+  "require",
+  "module",
+  require("fs").readFileSync("main.js", "utf8"),
+)((k) => {
+  if (k === "obsidian") return mock;
+  if (k === "@codemirror/view") return cm;
+  throw Error(k);
+}, plugin);
+async function run() {
+  const p = new plugin.exports();
+  global.window = win;
+  const leaf = {},
+    views = {};
+  p.app = {
+    workspace: { getLeavesOfType: () => [], onLayoutReady() {} },
+    vault: {},
+  };
+  Object.assign(p, {
+    loadData: async () => ({
+      seeded: true,
+      history: 1,
+      repo: "user/test",
+      days: { "2025-01-01": 123 },
+    }),
+    registerView: (k, f) => (views[k] = f),
+    registerInterval: (id) => win.clearInterval(id),
+    registerEditorExtension() {},
+    addRibbonIcon() {},
+    addCommand() {},
+    addSettingTab() {},
+  });
+  await p.onload();
+  for (const key of Object.keys(views)) {
+    const view = views[key](leaf),
+      root = (view.contentEl = doc.createElement("div"));
+    await view.onOpen();
+    assert(root.querySelector(".ig-cell"));
+    if (view.mini) continue;
+    assert.equal(root.querySelectorAll(".ig-panels>.ig-panel").length, 7);
+    for (const period of [
+      "week",
+      "today",
+      "3",
+      "6",
+      "rolling",
+      "custom",
+      "2025",
+    ]) {
+      const sel = root.querySelector("select");
+      sel.value = period;
+      sel.dispatchEvent(new win.Event("change"));
+      assert.equal(view.period, period);
+      if (period === "week")
+        assert.equal(root.querySelectorAll(".ig-month .ig-cell").length, 7);
+      if (period === "2025")
+        assert.equal(root.querySelector(".ig-stats strong").textContent, "123");
+    }
+  }
+  win.close();
 }
-const mock=new Proxy({setIcon:()=>{}},{get:(t,k)=>t[k]||class{}})
-const Calendar=new Function('require','module','Option','Date',src+';return Calendar')(k=>k==='obsidian'||k.startsWith('@')?mock:require(k),{},class{},class extends Date{constructor(...a){super(...(a.length?a:[2026,11,18,12]))}})
-const c=new Calendar(null,{data:{days:{'2026-12-03':321,'2026-11-03':1234},goal:500,repo:''}})
-c.contentEl=new El()
-const box=()=>c.contentEl.children[0].children
-function check(n,count){assert.equal(box()[2].children[0].children[0].text,n.toLocaleString());assert.equal(box()[3].children[0].children.length,count+7)}
-c.draw();check(321,31)
-box()[1].children[0].onclick();check(1234,30)
-box()[1].children[2].onclick();check(321,31)
-const sel=box()[0].children[2];sel.value='week';sel.onchange();check(0,7)
-console.log('Month, navigation and week rendering passed')
+run().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

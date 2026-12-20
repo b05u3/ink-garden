@@ -1,0 +1,37 @@
+{
+  "name": "ink-garden",
+  "version": "2.0.0",
+  "description": "Writing analytics and selective GitHub backups for Obsidian",
+  "main": "main.js",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "build": "esbuild src/index.js --bundle --platform=browser --format=cjs --target=es2022 --external:obsidian --external:@codemirror/view --external:fs --external:os --external:child_process --outfile=main.js",
+    "test": "node --test tests/*.cjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/b05u3/ink-garden.git"
+  },
+  "keywords": [],
+  "author": "b05u3",
+  "license": "UNLICENSED",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/b05u3/ink-garden/issues"
+  },
+  "homepage": "https://github.com/b05u3/ink-garden#readme",
+  "dependencies": {
+    "@noble/hashes": "^2.5.1",
+    "buffer": "^6.0.3",
+    "diff": "^9.0.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "happy-dom": "^21.0.4",
+    "obsidian": "^1.16.0",
+    "prettier": "^3.10.3"
+  },
+  "private": true
+}

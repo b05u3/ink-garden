@@ -1,29 +1,35 @@
-# Ink Garden
+# Ink Garden 2.0
 
-Ink Garden is a desktop Obsidian plugin that tracks daily writing and lets you push selected Markdown notes to GitHub.
+A private Obsidian plugin for writing analytics and selective GitHub backups. Requires Obsidian 1.11.4 or newer. English and French are available in preferences.
 
-## Install
+## Install and upgrade
 
-Copy only `main.js`, `manifest.json`, and `styles.css` to `.obsidian/plugins/ink-garden/` inside your vault. Restart Obsidian and enable Ink Garden in Community plugins. Keep your development checkout outside the vault.
+Copy main.js, styles.css and manifest.json from the private release into .obsidian/plugins/ink-garden/ in the vault. Keep data.json in place. Disable and re-enable Ink Garden, or restart Obsidian. The same three files work in a mobile vault. Use the sprout or search for Ink Garden in the command palette.
 
-## Use
+## Writing
 
-- Open the sprout icon to see this month. Use the arrows to browse earlier months or weeks. The menu also offers the last 12 months and individual years.
-- Set your word goal in plugin settings. The default is 500. Pasted words count and deletions do not reduce the total. If Keep the Rhythm is installed, Ink Garden estimates past activity from positive word changes on first launch.
-- For GitHub backups, install [GitHub CLI](https://cli.github.com/) and use **Connect GitHub**. Choose a writable repository or create a private one. Browser approval may be needed for a new sign-in.
-- Choose **Review & push**, select notes, and confirm the commit. The destination is the default branch. Updates replace whole files at the same path. Renaming or deleting local notes leaves the old remote files in place. Attachments and hidden folders are excluded.
+- Select a day to see notes, word additions and sessions. The tracker counts positive word additions in Markdown editors, including pastes. Moves, undo, redo and deleted words do not add words. Earlier daily totals survive the upgrade. Per-note details and active time begin with version 2.0. Paths reflect the name at the time of writing.
+- Session time estimates the interval between word additions no more than two minutes apart. A single event adds zero minutes. Sessions split at local midnight.
+- Navigate days, weeks and months or choose rolling periods, a calendar year or a custom range of up to ten years. Click a chart bar to drill down. The comparison uses the preceding equal number of days. Folder totals use the top-level folder.
+- Goals use the current day, week and month. Records, streaks and the growing garden use lifetime totals. Hover over plants to see unlock thresholds.
+- Use the gear to change goals, the heatmap color and three ascending intensity percentages, or hide and reorder panels. Open the sidebar widget from the command palette.
 
-The plugin repository is separate from the destination for your notes. Keep the local `data.json` private. It contains activity and repository preferences.
+## GitHub
+
+Keep the plugin source and the destination for your notes separate. Review repository visibility and access before uploading.
+
+1. Desktop can use the installed GitHub CLI. On mobile or desktop you can use a GitHub token with repository contents read/write access. Tokens are saved with Obsidian Secret Storage. Limit access to the intended repositories. Account and repository permissions may restrict creation of new repositories or branches.
+2. Select a repository or create a private one. Load branches, then select an existing branch or type a new name to create one from the default branch. Click Use branch. Changing the connection disables automatic backups.
+3. Check compares hashes. The status shows observed local file events until the next check. Review & push lets you inspect individual changes. A first push to an empty repository takes one file. Each batch is limited to 500 files and 20 MB.
+4. Pull opens an individual comparison for each remote change. The red lines represent local content, green lines the remote version. Keep both writes a separate copy. Replacing a Markdown note requires confirmation. Existing binary attachments can only be copied. To keep the local version, select the file in Review & push and confirm. No automatic deletions or merges occur.
+5. For a note, use the Note history command to compare or restore up to 100 recent commits on its current path. A restore changes the local copy. Push separately to publish it.
+
+## Automatic backups
+
+Manual by default. In preferences choose 15 minutes, hourly or daily and apply the settings. Backups run while Obsidian can execute the plugin. The operating system can suspend background apps. A nonempty private branch is required. Only edits to files with a known matching GitHub baseline qualify by default. Including new files is a separate opt-in. Conflicts and remote changes require review. Check initializes baselines for identical files.
+
+Hidden paths and the vault configuration folder are excluded. Enter comma-separated vault-relative paths to exclude more folders or individual files. Optional attachments include common images, PDF, audio and video. Settings apply to manual transfers as well. The local data.json contains daily totals, note paths, session times, repository settings and file hashes. Keep it private.
 
 ## Development
 
-Edit the root plugin files directly. No build step or npm dependencies are needed. Run the offline checks from the checkout with Node.js.
-
-```sh
-node --check main.js
-node tests/calendar.cjs
-node tests/render.cjs
-node tests/test.cjs
-```
-
-After testing, copy the three plugin files into the installed plugin folder and reload Ink Garden. Leave the existing `data.json` in place.
+Use Node.js 22+ and npm. Run npm ci --legacy-peer-deps, npm run build, then npm test. Source lives in src. The generated main.js bundles browser-compatible dependencies. Tests exercise tracking, date math, simulated mobile rendering, remote head changes, backup eligibility and local restore guards with synthetic data. They do not upload notes.
