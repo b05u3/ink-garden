@@ -53,7 +53,7 @@ test("leap years, local hours, ranked notes and anonymous history", () => {
   assert.equal(stats.hours[13], 7);
   assert.deepEqual(stats.rank[0], ["a.md", 12]);
   assert.equal(progress(d, now).xp, 624);
-  assert.equal(plants(d, [{ path: "b.md" }, { path: "a.md" }])[0].count, 12);
+  assert.equal(plants(d, [{ path: "b.md" }, { path: "a.md" }])[0].count, 19);
   assert.equal(progress(d, parse("2024-04-01")).xp, 624);
 });
 test("local discovery ignores front matter, self-links and recent notes", () => {

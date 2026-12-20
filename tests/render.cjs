@@ -140,7 +140,7 @@ async function run() {
     view.draw();
     const currentFolders = [...root.querySelectorAll(".ig-trees button")];
     const fiction = currentFolders.find((b) => b.textContent.startsWith("Fiction ·"));
-    assert.match(fiction.textContent, /1[,.\s]?000 words added/);
+    assert.match(fiction.textContent, /1[,.\s]?000 (?:words added|mots ajoutés)/);
     fiction.click();
     assert.deepEqual([...root.querySelectorAll(".ig-folder-notes button")].map((b) => b.textContent), ["a.md", "b.md"]);
     assert(!root.querySelector(".ig-butterfly"));
