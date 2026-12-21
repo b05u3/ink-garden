@@ -1,6 +1,6 @@
 {
   "name": "ink-garden",
-  "version": "3.3.0",
+  "version": "3.3.1",
   "description": "Writing analytics and selective GitHub backups for Obsidian",
   "main": "main.js",
   "directories": {
@@ -16,7 +16,7 @@
   },
   "keywords": [],
   "author": "b05u3",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "type": "commonjs",
   "bugs": {
     "url": "https://github.com/b05u3/ink-garden/issues"

@@ -65,7 +65,7 @@ function postcard(frame, words = "words added") {
     <g font-family="system-ui,sans-serif"><text x="64" y="82" fill="#d0dfb9" font-size="21" letter-spacing="3">INK GARDEN</text>
       <text x="64" y="143" fill="#f3f4da" font-size="50" font-weight="700">${xml(fmt(count))} ${xml(words)}</text>
       <text x="64" y="576" fill="#b9ceb8" font-size="18">GARDEN REPLAY</text>
-      <text x="836" y="576" text-anchor="end" fill="#b9ceb8" font-size="18">INK GARDEN PREMIUM</text></g>
+      <text x="836" y="576" text-anchor="end" fill="#b9ceb8" font-size="18">INK GARDEN</text></g>
   </svg>`;
 }
 

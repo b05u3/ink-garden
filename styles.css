@@ -1,6 +1,5 @@
 .ig-root {
   overflow: auto;
-  padding: clamp(14px, 4vw, 48px) !important;
 }
 .ig-box {
   max-width: 1010px;
@@ -208,8 +207,8 @@
 .ig-scroll {
   padding-right: 7px;
 }
-.ig-root {
-  padding: clamp(10px, 2.4vw, 36px) !important;
+.view-content.ig-root, .ig-root {
+  padding: clamp(10px, 2.4vw, 36px);
   container-type: inline-size;
 }
 .ig-box {
@@ -217,7 +216,7 @@
   --ink: #25b76e;
 }
 .ig-box .ig-icon {
-  color: var(--ink);
+  color: var(--ig-theme-ink, var(--ink));
 }
 .ig-box h3 {
   margin: 0 0 12px;
@@ -282,7 +281,7 @@
 .ig-box .ig-cell:not(.ig-0) {
   background: color-mix(
     in srgb,
-    var(--ink) var(--level),
+    var(--ig-theme-ink, var(--ink)) var(--level),
     var(--background-secondary)
   );
   color: var(--text-normal);
@@ -306,7 +305,7 @@
 }
 .ig-meter div,
 .ig-bars div {
-  background: var(--ink);
+  background: var(--ig-theme-ink, var(--ink));
   height: 100%;
   border-radius: 6px;
   transform-origin: left;
@@ -439,21 +438,21 @@
   --background-secondary: #161b22;
   --text-normal: #e6edf3;
   --text-muted: #9da7b3;
-  --ink: #39d353 !important;
+  --ig-theme-ink: #39d353;
 }
 .ig-theme-nord {
   --background-primary: #2e3440;
   --background-secondary: #3b4252;
   --text-normal: #eceff4;
   --text-muted: #d8dee9;
-  --ink: #88c0d0 !important;
+  --ig-theme-ink: #88c0d0;
 }
 .ig-theme-cat {
   --background-primary: #1e1e2e;
   --background-secondary: #313244;
   --text-normal: #cdd6f4;
   --text-muted: #bac2de;
-  --ink: #cba6f7 !important;
+  --ig-theme-ink: #cba6f7;
 }
 .ig-theme-amoled {
   --background-primary: #000;
@@ -617,7 +616,7 @@
 .ig-box .ig-panel,
 .ig-modal .ig-panel {
   border-radius: 24px 24px 24px 7px;
-  border-color: color-mix(in srgb, var(--ink, #598969) 28%, transparent);
+  border-color: color-mix(in srgb, var(--ig-theme-ink, var(--ink, #598969)) 28%, transparent);
   background:
     linear-gradient(145deg, #76a8620d, transparent), var(--background-primary);
   box-shadow: 0 6px 22px #1224150b;

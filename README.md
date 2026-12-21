@@ -1,22 +1,22 @@
-# Ink Garden Premium
+# Ink Garden
 
-[English](#english) · [Français](#français)
+[English](#english) · [Français](#français) · [Guide pratique](#guide-pratique) · [MIT](LICENSE)
 
 ## English
 
-### Paid launch, then free (€100 goal)
+Grow a 3D orchard as you write, track your progress, and back up selected notes to GitHub.
 
-Ink Garden starts as a one-time paid download on [Payhip](https://payhip.com/b/nDU3C), with no subscription. Once total sales of Ink Garden reach **€100**, the full plugin will become free to download and use. After that, support will be through **optional donations only**. You will not need to donate to download or use any feature.
+Free and open source under the [MIT license](LICENSE). [Download the latest release](https://github.com/b05u3/ink-garden/releases/latest).
 
-If you want to share Ink Garden during the paid launch, please share the Payhip page rather than forwarding the ZIP.
-
-### New in Premium
+### Highlights
 
 - **Garden Replay:** watch up to 12 of your most active folders grow over the last 7 or 30 days. Playback uses words recorded in that period. Save an SVG frame without folder names, note titles, text, paths, or dates. The image does include aggregate word totals.
 - **Folder goals:** open a folder tree to set a word target. It uses the writing activity attributed to the folder’s current notes; once reached, the tree turns gold. Clear the number and save to remove the target.
 - **Backup Health:** compare the vault with the selected GitHub branch without uploading, restoring, or recording a baseline. See identical files, pending changes, conflicts, skipped entries, and the branch snapshot. The recovery timeline remains available separately. A health check is not a full restore test.
 
 ### The orchard
+
+Each folder starts with a visible tree. At 500 tracked words it has grown halfway from its starting size to its limiting size. At 2,000 it has grown 80% of that distance. Growth continues gradually. Reaching a folder goal turns the tree gold. Renaming or moving a note can change the total because the orchard matches historical additions to current file paths. The replay uses the paths recorded at the time.
 
 Each tree represents a folder with direct Markdown notes. Click one to browse its notes. The tree grows with the words tracked across those notes, and subfolders grow their own trees. Drag horizontally to rotate and use the zoom or reset controls. On devices without WebGL 2 the same notes are accessible in a list. No 3D assets are downloaded.
 
@@ -36,7 +36,7 @@ An Obsidian plugin for writing analytics and selective GitHub backups. Requires 
 
 ### Install and upgrade
 
-Extract the official download ZIP and copy `main.js`, `styles.css` and `manifest.json` into `.obsidian/plugins/ink-garden/` in the vault. Keep data.json in place. Disable and re-enable Ink Garden, or restart Obsidian. The same three files work in a mobile vault. Use the sprout or search for Ink Garden in the command palette.
+From the latest release, download and copy `main.js`, `styles.css` and `manifest.json` into `.obsidian/plugins/ink-garden/` in the vault. Keep data.json in place. Disable and re-enable Ink Garden, or restart Obsidian. The same three files work in a mobile vault. Use the sprout or search for Ink Garden in the command palette.
 
 ### Optional import
 
@@ -73,19 +73,15 @@ Hidden paths and the vault configuration folder are excluded. Enter comma-separa
 
 ### Development
 
-Use Node.js 22+ and npm. Run npm ci --legacy-peer-deps, npm run build, then npm test. Source lives in src. The generated main.js bundles browser-compatible dependencies. Tests exercise tracking, date math, simulated mobile rendering, remote head changes, backup eligibility and local restore guards with synthetic data. They do not upload notes.
+Use Node.js 22+ and npm. Run npm ci, npm run build, then npm test. Source lives in src. The generated main.js bundles browser-compatible dependencies. Tests exercise tracking, date math, simulated mobile rendering, remote head changes, backup eligibility and local restore guards with synthetic data. They do not upload notes.
 
 ---
 
 ## Français
 
-### Lancement payant, puis gratuit après 100 € de ventes
+La version complète est gratuite et distribuée sous [licence MIT](LICENSE). [Télécharger la dernière version](https://github.com/b05u3/ink-garden/releases/latest) · [Guide pratique](#guide-pratique)
 
-Ink Garden est disponible en achat unique sur [Payhip](https://payhip.com/b/nDU3C), sans abonnement. Dès que les ventes cumulées auront atteint **100 €**, la version complète deviendra gratuite. Les dons seront alors facultatifs et ne conditionneront l’accès à aucune fonctionnalité.
-
-Pendant le lancement payant, partagez le lien Payhip plutôt que le fichier ZIP.
-
-### Nouveautés Premium
+### Points forts
 
 - **Replay du verger :** regardez jusqu’à 12 dossiers parmi les plus actifs grandir sur 7 ou 30 jours. Le replay utilise les mots ajoutés durant la période. Exportez une image SVG sans noms de dossiers, titres, contenu, chemins de notes ni dates. Elle affiche le total de mots.
 - **Objectifs par dossier :** ouvrez un arbre pour fixer un objectif en mots. Quand l’activité des notes actuelles du dossier atteint l’objectif, l’arbre devient doré. Effacez le nombre puis enregistrez pour retirer l’objectif.
@@ -111,7 +107,7 @@ Nécessite Obsidian 1.11.4 ou plus récent. L’anglais est la langue par défau
 
 ### Installation et mise à jour
 
-Extrayez le ZIP officiel puis copiez `main.js`, `styles.css` et `manifest.json` dans `.obsidian/plugins/ink-garden/` dans votre coffre. Conservez `data.json`. Désactivez puis réactivez Ink Garden, ou redémarrez Obsidian. Les mêmes trois fichiers fonctionnent dans un coffre mobile. Cliquez sur l’icône de pousse ou cherchez Ink Garden dans la palette de commandes.
+Dans la dernière publication GitHub, téléchargez puis copiez `main.js`, `styles.css` et `manifest.json` dans `.obsidian/plugins/ink-garden/` dans votre coffre. Conservez `data.json`. Désactivez puis réactivez Ink Garden, ou redémarrez Obsidian. Les mêmes trois fichiers fonctionnent dans un coffre mobile. Cliquez sur l’icône de pousse ou cherchez Ink Garden dans la palette de commandes.
 
 ### Import facultatif
 
@@ -148,4 +144,159 @@ Les chemins masqués et le dossier de configuration du coffre sont exclus. Ajout
 
 ### Développement
 
-Utilisez Node.js 22 ou plus récent. Lancez `npm ci --legacy-peer-deps`, `npm run build`, puis `npm test`. Le code est dans `src`. Le fichier `main.js` généré embarque les dépendances compatibles avec le navigateur. Les tests utilisent des données fictives et couvrent le suivi, les dates, le rendu mobile simulé, les changements de branche distante, les critères de sauvegarde et les protections de restauration locale. Ils n’envoient aucune note.
+Les bibliothèques intégrées conservent leurs mentions de licence dans `main.js`. Le code d’Ink Garden est sous [licence MIT](LICENSE).
+
+Utilisez Node.js 22 ou plus récent. Lancez `npm ci`, `npm run build`, puis `npm test`. Le code est dans `src`. Le fichier `main.js` généré embarque les dépendances compatibles avec le navigateur. Les tests utilisent des données fictives et couvrent le suivi, les dates, le rendu mobile simulé, les changements de branche distante, les critères de sauvegarde et les protections de restauration locale. Ils n’envoient aucune note.
+
+## Guide pratique
+
+[Installer](#installer-le-plugin) · [Faire pousser les arbres](#faire-pousser-les-arbres) · [Lire les chiffres](#lire-les-chiffres) · [Écrire](#écrire-en-session) · [Explorer](#retrouver-et-ranger-ses-notes) · [Sauvegarder](#première-sauvegarde) · [Dépannage](#dépannage)
+
+### Installer le plugin
+
+**Depuis Obsidian**, une fois Ink Garden référencé dans le catalogue, ouvrez **Paramètres → Extensions communautaires → Parcourir**. Recherchez **Ink Garden** de **b05u3**. Cliquez sur **Installer**, puis sur **Activer**. Si la fiche n’est pas encore visible, utilisez l’installation manuelle.
+
+**Installation manuelle sur ordinateur ou mobile**
+
+1. Vérifiez que vous utilisez Obsidian **1.11.4 ou plus récent**. Dans le coffre choisi, repérez le dossier de configuration, habituellement `.obsidian`. Activez l’affichage des fichiers cachés si nécessaire.
+2. Ouvrez la [dernière version GitHub](https://github.com/b05u3/ink-garden/releases/latest). Dans **Assets**, récupérez les trois fichiers ci-dessous. Les archives *Source code* servent au développement.
+3. Créez le dossier `plugins/ink-garden` sous le dossier de configuration et copiez les trois fichiers directement dedans. Sur mobile, vérifiez que le transfert a inclus les dossiers cachés.
+4. Redémarrez Obsidian. Dans les paramètres des extensions communautaires, autorisez les extensions si vous faites confiance à leur code, puis activez **Ink Garden** dans ce coffre.
+5. Ouvrez la palette de commandes et tapez **Ink Garden**. Pour passer de l’anglais au français, ouvrez **Settings → Ink Garden** et choisissez **Français**.
+
+```text
+Mon coffre/
+└── .obsidian/
+    └── plugins/
+        └── ink-garden/
+            ├── main.js
+            ├── manifest.json
+            └── styles.css
+```
+
+Pour une mise à jour manuelle, désactivez l’extension, sauvegardez son dossier en lieu sûr et remplacez uniquement les trois fichiers de la même version. Conservez `data.json`, puis réactivez l’extension. Avant toute désinstallation, gardez une copie privée de ce fichier si vous voulez retrouver vos statistiques.
+
+### Faire pousser les arbres
+
+**Un arbre représente un dossier contenant directement au moins une note Markdown.** Créez par exemple `Roman/Plan.md` et `Roman/Chapitre 1.md`. Ces deux notes alimentent l’arbre **Roman**. Une note `Roman/Recherches/Cartes.md` alimente un autre arbre, **Roman/Recherches**. Les notes à la racine du coffre sont regroupées sous `/`.
+
+Ajoutez 300 mots au plan puis 200 au chapitre. L’arbre **Roman** cumule 500 mots, même si les ajouts ont eu lieu à des dates différentes. Supprimer ensuite un paragraphe conserve les ajouts enregistrés. Terminer un Pomodoro sans écrire donne une fleur au minuteur et laisse le compteur de l’arbre inchangé.
+
+| Mots enregistrés dans le dossier | Progression entre taille initiale et limite | Facteur de taille |
+|---:|---:|---:|
+| 0 | 0 % | 0,580 |
+| 100 | 16,7 % | 0,667 |
+| 500 | 50 % | 0,840 |
+| 1 500 | 75 % | 0,970 |
+| 2 000 | 80 % | 0,996 |
+| 4 500 | 90 % | 1,048 |
+| 9 500 | 95 % | 1,074 |
+
+La [formule du rendu](src/orchard.js) est `0.58 + 0.52 × mots / (mots + 500)`. Les premiers ajouts sont les plus visibles. La taille se rapproche de 1,10 sans seuil final. Un arbre existe déjà à zéro mot. Le chemin du dossier détermine sa silhouette. La prairie et les feuillus changent de palette en décembre, mars, juin et septembre selon la date de l’appareil.
+
+**Pour obtenir un arbre doré**, cliquez sur l’arbre, renseignez **Objectif en mots** puis **Enregistrer l’objectif**. Choisissez un entier entre 1 et 10 000 000. La couleur dorée indique que le cumul atteint ou dépasse la cible. Videz le champ et enregistrez pour retirer la cible. L’objectif change la couleur, sans modifier la courbe de croissance.
+
+**Pour retrouver une note**, glissez horizontalement pour tourner, utilisez **−** et **+** pour zoomer et **⌂** pour recentrer. Sélectionnez un arbre puis le titre de la note. La liste **Dossiers de cette vue** permet aussi de naviguer au clavier et prend le relais sans WebGL 2. Les pages affichent jusqu’à 16 dossiers, racine en tête puis par chemin alphabétique.
+
+> L’activité reste liée au chemin utilisé au moment de l’écriture. Le verger additionne les ajouts des notes qui existent encore à ce chemin. Déplacer, renommer, archiver ou supprimer une note peut donc réduire le cumul visible d’un arbre. Les anciens jours restent comptés dans le calendrier. Réutiliser un chemin peut rattacher un ancien historique à une nouvelle note.
+
+### Verger, replay ou calendrier ?
+
+| Vue | Question à laquelle elle répond | Périmètre |
+|---|---|---|
+| Jardin | Quels dossiers ai-je le plus nourris ? | Historique des chemins actuels, toutes périodes confondues |
+| Replay du verger | Comment mon activité s’est-elle répartie récemment ? | 7 ou 30 derniers jours, aujourd’hui compris, chemins enregistrés à l’époque |
+| Calendrier | Quand ai-je écrit et dans quelles notes ? | Période sélectionnée et détail par jour |
+
+Dans **Replay du verger**, choisissez la durée, lancez **Lire**, mettez en pause ou déplacez le curseur. Les 12 dossiers les plus actifs au maximum sont dessinés. Le total inclut aussi les autres dossiers suivis. **Enregistrer l’image** enregistre l’étape visible en SVG fixe. Le nombre de mots reste visible. Aucun titre, chemin, texte de note ou date ne figure dans cette image.
+
+### Lire les chiffres
+
+Pour rester sur le mois en cours, choisissez **Ce mois-ci** dans le tableau principal. Le widget latéral commence sur la semaine. Cliquez sur une journée pour consulter ses séances et ses notes. Les données plus anciennes peuvent manquer de détails par note ou par heure.
+
+- **Ajouts** — l’éditeur compte la hausse du nombre de mots autour d’un changement. Remplacer deux mots par cinq peut ajouter trois mots. Coller du texte compte aussi. Les suppressions seules, les déplacements reconnus, Annuler et Rétablir ne rapportent aucun mot supplémentaire. Une annulation ne retire pas les ajouts déjà comptés.
+- **Historique initial** — ouvrir un coffre de 1 000 notes ne reconstitue pas les dates de rédaction. Utilisez l’import facultatif depuis les réglages si une source compatible existe. Seuls les détails attribués à des chemins peuvent nourrir les arbres.
+- **Temps actif** — des ajouts à 9 h 00, 9 h 01 et 9 h 03 représentent trois minutes. Le suivant à 9 h 06 commence une nouvelle séance. Un événement isolé vaut zéro minute. Les séances sont séparées à minuit local.
+- **Série** — un mot suffit à rendre un jour actif. Si vous avez écrit hier, vous gardez votre série pendant la journée en cours. Un jour entier sans ajout coupe la série.
+- **Dossiers** — le panneau statistique regroupe par dossier de premier niveau. Le verger distingue chaque sous-dossier. **Non attribués** désigne les mots sans détail de chemin.
+
+Avec la cible de 500 mots par jour, les seuils initiaux de 25 %, 50 % et 100 % donnent ces intensités.
+
+| Mots du jour | 0 | 1–124 | 125–249 | 250–499 | 500 et plus |
+|---|---|---|---|---|---|
+| Calendrier | Inactif | Clair | Moyen | Soutenu | Maximum |
+
+Dans les préférences, saisissez trois pourcentages positifs croissants séparés par des virgules. La couleur et les seuils s’appliquent aussi aux jours passés.
+
+**XP et niveaux.** Chaque mot vaut 1 XP. Chaque jour réussi ajoute 100 XP, chaque semaine réussie 500 XP. L’objectif mensuel et les objectifs de dossier servent de repères. Vous commencez au niveau 1 et progressez d’un niveau par tranche complète de 1 000 XP. Avec les cibles initiales, cinq jours à 500 mots dans une même semaine donnent 2 500 + 500 + 500 = **3 500 XP, niveau 4**. Les bonus sont recalculés d’après les objectifs et le début de semaine actuels.
+
+### Écrire en session
+
+Ouvrez **Jardin secret** dans la palette. Quand le minuteur est à l’arrêt, **Durées en minutes** permet de choisir trois entiers de 1 à 180. Les durées initiales sont de 25 minutes de concentration, 5 minutes de respiration et 15 minutes de grande pause.
+
+1. Cliquez sur **Démarrer** puis travaillez dans une note. Le panneau Pomodoro et le jardin secret partagent la même horloge.
+2. Utilisez **Suspendre** et **Reprendre** si besoin. **Recommencer** réinitialise la phase.
+3. Une concentration terminée donne une fleur. Lancez la pause ou choisissez **Passer la pause**.
+4. La quatrième concentration terminée donne accès à la grande pause. Démarrez ensuite le cycle suivant.
+
+Pour intégrer les statistiques à votre note quotidienne, collez ce bloc entier et passez en mode lecture.
+
+````markdown
+```ink-garden
+today
+```
+````
+
+Utilisez `week` ou `month` à la place de `today` pour la semaine ou le mois en cours. L’aperçu est calculé au rendu de la note, indépendamment de la date dans son titre.
+
+### Retrouver et ranger ses notes
+
+**Explorer les notes** recherche les textes proches, doublons et notes sans liens. L’analyse se fait localement. Les propositions restent à examiner. La suggestion du jour puise parmi les notes sans modification depuis plus de 30 jours.
+
+**Reprendre là où j’en étais** sélectionne jusqu’à trois notes dont la dernière modification remonte à au moins sept jours. Le classement tient compte des tâches ouvertes, de l’ancienneté et du vocabulaire partagé avec jusqu’à 40 notes récentes. La semaine aide à départager les ex æquo.
+
+**Ranger en 10 min** propose jusqu’à dix rapprochements. Lisez les deux aperçus et ouvrez les originaux si un extrait est tronqué. **Relier** ajoute après confirmation un lien à la fin de la note de gauche. **Archiver** déplace après confirmation cette note sous `Archives Ink Garden/` en conservant son chemin relatif. **Passer** continue sans modification. **Ignorer jusqu’à modification** masque cette proposition tant que les contenus restent identiques. Une destination déjà occupée bloque l’archivage.
+
+**Bilan annuel** se trouve dans **Records**. Vérifiez l’année affichée, qui dépend du début de la période choisie. Les sujets utilisent les tags actuels et les projets correspondent aux dossiers. Dépliez **Choisir les noms à révéler**, cochez seulement ce que vous souhaitez montrer et relisez l’aperçu avant de copier ou d’exporter le HTML.
+
+### Première sauvegarde
+
+**Choisissez un dépôt privé dédié à vos notes.** Le dépôt public du code d’Ink Garden ne convient pas à vos données. Vérifiez la visibilité, les collaborateurs et la branche de destination avant chaque premier envoi.
+
+1. Lancez **Gérer GitHub**. Sur ordinateur, utilisez GitHub CLI déjà installé ou sa connexion par navigateur. Sur mobile ou ordinateur, vous pouvez utiliser un jeton limité au dépôt voulu avec accès en lecture et écriture au contenu.
+2. Vérifiez le compte. Sélectionnez le dépôt ou créez un dépôt privé. Cliquez sur **Charger les branches**, sélectionnez une branche puis **Utiliser cette branche**.
+3. Dans les réglages, indiquez les exclusions relatives au coffre, par exemple `Personnel, Projets/Privé, Journal.md`. Appliquez la configuration. Les exclusions ne retirent pas les versions déjà publiées.
+4. Commencez par une note fictive. Ouvrez **État des sauvegardes** pour comparer sans envoyer, remplacer ni modifier la référence locale. **Vérifier** peut établir les références des fichiers identiques.
+5. Lancez **Envoyer la note** ou **Vérifier et envoyer**. Relisez les chemins sélectionnés, saisissez le message de commit et confirmez les remplacements éventuels. Contrôlez le résultat dans la branche choisie.
+6. Testez la récupération d’une copie depuis **Chronologie** avant d’activer une programmation. La présence de fichiers identiques ne garantit pas la restauration de tout le coffre.
+
+| Besoin | Outil | Effet |
+|---|---|---|
+| Diagnostiquer les écarts | État des sauvegardes | Comparaison en lecture seule, y compris conflits et fichiers ignorés |
+| Examiner une version distante | Récupérer depuis GitHub | Rouge pour le contenu local, vert pour GitHub. **Garder les deux** crée une copie |
+| Retrouver une version de la note ouverte | Historique de la note | Jusqu’à 100 commits sur le chemin courant. Restaurer peut remplacer la version locale |
+| Consulter une sauvegarde à une date donnée | Chronologie | Jusqu’à 50 commits. Les copies vont dans un dossier `Ink Garden Restore …` distinct |
+
+Les copies de sécurité avant récupération automatique sont placées dans `Ink Garden Safety …`. Les autres outils de synchronisation peuvent avoir leurs propres règles. Gardez une sauvegarde indépendante du coffre et de sa configuration.
+
+### Confidentialité et accès
+
+- La liste des fichiers Markdown sert au verger et aux statistiques. Les fonctions d’exploration lisent localement le contenu nécessaire à leur analyse.
+- **Copier** écrit le rapport demandé dans le presse-papiers. Ink Garden ne lit pas son contenu.
+- Sur ordinateur, l’intégration GitHub CLI vérifie l’existence du programme Windows avec `fs.existsSync` puis lance `gh` via `child_process.spawn`. La méthode par jeton utilise les requêtes GitHub d’Obsidian.
+- Le stockage secret d’Obsidian conserve le jeton. Gardez `data.json` hors des rapports de bugs. Les chemins et horaires qu’il contient peuvent être personnels.
+- Le verger fonctionne hors ligne. Les sauvegardes GitHub et la demande de tags à Ollama sont facultatives.
+
+### Dépannage
+
+| Problème | À vérifier |
+|---|---|
+| Plugin absent | Coffre actif, version minimale, extensions autorisées et absence de double dossier `ink-garden/ink-garden` |
+| Jardin masqué | **Préférences → Disposition → Jardin** puis présence d’au moins une note Markdown |
+| Rendu 3D indisponible | Utilisez **Dossiers de cette vue**. Vérifiez WebGL 2 sur l’appareil |
+| Ancienne note, petit arbre | Vérifiez les ajouts depuis l’installation, les données importées et les changements de chemin |
+| Bouton d’import absent | L’extension source doit posséder un fichier local compatible dans ce coffre |
+| Sauvegarde en attente | Branche privée initialisée, droits, exclusions, fréquence appliquée et application en cours d’exécution |
+| Comparaison périmée | Relancez la vérification si un fichier ou la branche a changé |
+
+Pour signaler un problème, utilisez les [tickets du dépôt](https://github.com/b05u3/ink-garden/issues) avec les versions du plugin et d’Obsidian et un exemple fictif. Retirez les noms de notes, chemins personnels et identifiants avant tout partage.
