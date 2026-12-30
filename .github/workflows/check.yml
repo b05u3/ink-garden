@@ -1,0 +1,34 @@
+name: Check Ink Garden
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: npm test
+      - run: git diff --exit-code -- manifest.json styles.css package-lock.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ink-garden
+          path: |
+            main.js
+            manifest.json
+            styles.css
+          if-no-files-found: error
+          retention-days: 7
+      - name: Check committed bundle on pull requests
+        if: github.event_name == 'pull_request'
+        run: git diff --exit-code --stat -- main.js
