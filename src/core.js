@@ -74,6 +74,8 @@ function periodBounds(today, period, anchor, weekStart = 1) {
 
 const parse = (k) => new Date(k + "T12:00:00");
 function logEdit(data, path, n, time = Date.now()) {
+  const f = data.focus;
+  if (f?.end > time && !f.phase) f.words = (f.words || 0) + n;
   const k = day(new Date(time)),
     record = (data.activity[k] ??= { files: {}, sessions: [] });
   data.days[k] = (data.days[k] || 0) + n;

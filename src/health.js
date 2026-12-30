@@ -4,12 +4,12 @@ const { button, dialog, t } = require("./ui");
 const { scan } = require("./sync");
 
 function summarizeHealth(state, last) {
-  const count = { matched: state.matched, new: 0, local: 0, remote: 0, conflict: 0, deleted: 0, oversize: 0, unsupported: state.unsupported };
+  const count = { matched: state.matched, new: 0, local: 0, remote: 0, conflict: 0, deleted: 0, oversize: 0, ambiguous: state.ambiguous || 0, unsupported: state.unsupported };
   for (const row of state.rows) {
     if (row.sha === "oversize") count.oversize++;
     else if (Object.hasOwn(count, row.kind)) count[row.kind]++;
   }
-  const eligible = count.matched + count.new + count.local + count.remote + count.conflict + count.deleted + count.oversize + count.unsupported;
+  const eligible = count.matched + count.new + count.local + count.remote + count.conflict + count.deleted + count.oversize + count.unsupported + count.ambiguous;
   return {
     count,
     eligible,
@@ -48,6 +48,7 @@ function backupHealth(p) {
           [t("Conflicts", "Conflits"), h.count.conflict],
           [t("Missing from GitHub after backup", "Absents de GitHub après sauvegarde"), h.count.deleted],
           [t("Over the size limit", "Au-delà de la taille autorisée"), h.count.oversize],
+          [t("Ambiguous paths skipped", "Chemins ambigus ignorés"), h.count.ambiguous],
           [t("Unsupported remote entries", "Entrées distantes non prises en charge"), h.count.unsupported],
         ]) {
           const line = panel.createDiv("ig-row");

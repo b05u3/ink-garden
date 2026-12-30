@@ -2,7 +2,7 @@ const { locale } = require("./locale");
 const { Buffer } = require("buffer");
 const { Notice, MarkdownView } = require("obsidian");
 const { diffLines } = require("diff");
-const { blob, safePath, inspect, push, encode } = require("./api");
+const { blob, safePath, comparisonPath, inspect, push, encode } = require("./api");
 const { button, dialog, field, t } = require("./ui");
 const limit = 20 * 1024 * 1024;
 const changed = () =>
@@ -30,7 +30,7 @@ function eligible(p, path) {
   return (
     !/^Ink Garden (Restore|Safety) \d+\//i.test(path) &&
     safePath(path, p.data) &&
-    !path.toLowerCase().startsWith(p.app.vault.configDir.toLowerCase() + "/")
+    !comparisonPath(path).startsWith(comparisonPath(p.app.vault.configDir) + "/")
   );
 }
 function classify(base, local, remote) {
@@ -49,6 +49,37 @@ const label = (k) =>
     conflict: t("Conflict", "Conflit"),
     deleted: t("Missing on GitHub", "Absent de GitHub"),
   })[k];
+// GitHub can contain distinct paths that a local filesystem treats as one.
+// An exact match does not make a second spelling safe to ignore.
+function collisions(paths) {
+  const names = new Map(), blocked = new Set();
+  for (const path of paths) {
+    const name = comparisonPath(path);
+    const previous = names.get(name);
+    if (previous !== undefined && previous !== path) {
+      blocked.add(previous);
+      blocked.add(path);
+    } else names.set(name, path);
+  }
+  return blocked;
+}
+
+function scheduledBatch(rows) {
+  const batch = [];
+  let size = 0, oversize = 0, deferred = 0;
+  for (const row of rows) {
+    if (row.sha === "oversize" || row.size > limit) {
+      oversize++;
+    } else if (batch.length >= 500 || size + row.size > limit) {
+      deferred++;
+    } else {
+      batch.push(row);
+      size += row.size;
+    }
+  }
+  return { batch, oversize, deferred };
+}
+
 async function scan(p, { record = true } = {}) {
   const d = p.data,
     config = identity(d),
@@ -57,19 +88,22 @@ async function scan(p, { record = true } = {}) {
   const baseKey = key(target);
   const bases = record ? (d.bases[baseKey] ??= {}) : { ...(d.bases[baseKey] || {}) };
   let matched = 0, unsupported = 0;
-  const rows = [],
-    local = new Map();
-  for (const f of v.getFiles()) {
-    if (!eligible(p, f.path)) continue;
-    if (p.stopped || identity(d) !== config) throw changed();
-    const path = f.path,
-      remote = target.files.get(path);
-    local.set(path.toLowerCase(), path);
+  const rows = [], local = new Set();
+  const files = v.getFiles().filter((f) => eligible(p, f.path))
+    .map((file) => ({ file, path: file.path }));
+  const remotePaths = [...target.files.keys()].filter((path) => eligible(p, path));
+  const blocked = collisions([...files.map((f) => f.path), ...remotePaths]);
+  for (const { file: f, path } of files) {
+    if (blocked.has(path)) continue;
+    if (p.stopped || f.path !== path || identity(d) !== config) throw changed();
+    const remote = target.files.get(path);
+    local.add(path);
     if (remote && !["100644", "100755"].includes(remote.mode)) { unsupported++; continue; }
     const sha =
       f.stat.size > limit
         ? "oversize"
         : blob(Buffer.from(await v.readBinary(f)));
+    if (f.path !== path) throw changed();
     const kind = classify(bases[path], sha, remote?.sha);
     if (kind === "same") {
       matched++;
@@ -78,16 +112,15 @@ async function scan(p, { record = true } = {}) {
     }
     rows.push({ path, sha, remote, kind, size: f.stat.size });
   }
-  for (const [path, remote] of target.files) {
-    if (
-      eligible(p, path) &&
-      !local.has(path.toLowerCase()) &&
-      ["100644", "100755"].includes(remote.mode)
-    )
+  for (const path of remotePaths) {
+    if (blocked.has(path) || local.has(path)) continue;
+    const remote = target.files.get(path);
+    if (["100644", "100755"].includes(remote.mode))
       rows.push({ path, remote, kind: "remote" });
+    else unsupported++;
   }
-  if (identity(d) !== config) throw changed();
-  const state = { target, config, rows, bases, matched, unsupported };
+  if (p.stopped || identity(d) !== config) throw changed();
+  const state = { target, config, rows, bases, matched, unsupported, ambiguous: blocked.size };
   if (!record) return state;
   p.changes = rows.filter((r) => r.sha && r.kind !== "remote").length;
   p.dirty.clear();
@@ -102,8 +135,10 @@ async function read(p, path) {
   const v = p.app.vault,
     f = v.getFileByPath(path);
   if (!f) return null;
+  if (f.path !== path) throw changed();
   if (f.stat.size > limit) throw Error("20 MB " + path);
   const bytes = Buffer.from(await v.readBinary(f));
+  if (f.path !== path || bytes.length > limit) throw changed();
   for (const l of p.app.workspace.getLeavesOfType("markdown")) {
     const view = l.view;
     if (
@@ -143,6 +178,8 @@ async function upload(p, state, rows, message, automatic = false) {
   }
   validate(p, state);
   if (automatic && !allowed(p.data, state)) throw changed();
+  if (batch.reduce((total, file) => total + file.bytes.length, 0) > limit)
+    throw changed();
   if (
     batch.length + extras.length <= 500 &&
     [...batch, ...extras].reduce((n, r) => n + r.bytes.length, 0) <= limit
@@ -187,9 +224,15 @@ async function auto(p) {
         "Vérifiez la destination privée.",
       ),
     );
-  const rows = s.rows.filter(
+  const { batch: rows, oversize, deferred } = scheduledBatch(s.rows.filter(
     (r) => r.kind === "local" || (r.kind === "new" && p.data.autoNew),
-  );
+  ));
+  if (oversize || deferred || s.ambiguous)
+    new Notice(
+      t("Over 20 MiB: ", "Plus de 20 Mio : ") + oversize +
+      t(" · Deferred: ", " · Reportés : ") + deferred +
+      t(" · Ambiguous paths: ", " · Chemins ambigus : ") + s.ambiguous,
+    );
   if (p.data.receive && p.data.receiveScope === identity(p.data)) {
     const folder = "Ink Garden Safety " + Date.now();
     for (const r of s.rows.filter(
@@ -437,8 +480,13 @@ function review(p, file, pull = false) {
           " · " +
           s.target.visibility.toUpperCase(),
       });
+      if (s.ambiguous)
+        el.createEl("p", {
+          text: t("Skipped paths with conflicting case or Unicode spelling: ",
+            "Chemins ignorés à cause de la casse ou de la normalisation Unicode : ") + s.ambiguous,
+        });
       if (!rows.length) {
-        el.createEl("p", { text: t("No changes here.", "Aucun changement.") });
+        if (!s.ambiguous) el.createEl("p", { text: t("No changes here.", "Aucun changement.") });
         return;
       }
       el.createEl("p", {
@@ -545,6 +593,8 @@ function review(p, file, pull = false) {
 }
 module.exports = {
   eligible,
+  collisions,
+  scheduledBatch,
   fetchBlob,
   identity,
   key,

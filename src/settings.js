@@ -291,6 +291,25 @@ function settings(p, el) {
     return d.levels;
   });
   el.createEl("h3", { text: t("Layout", "Disposition") });
+  const startView = el.createEl("label", {
+    cls: "ig-field",
+    text: t("Open Ink Garden on", "Vue à l’ouverture"),
+  });
+  picker(
+    startView,
+    [["today", t("Today", "Aujourd’hui")], ["dashboard", t("Dashboard", "Tableau de bord")]],
+    d.startView === "dashboard" ? "dashboard" : "today",
+    (value) => {
+      d.startView = value;
+      p.save();
+    },
+  );
+  change(
+    field(el, t("Show recent notes on Today", "Afficher les notes récentes dans Aujourd’hui"),
+      !d.hideRecent, "checkbox"),
+    "hideRecent",
+    (e) => !e.checked,
+  );
   change(
     field(el, t("Open on startup", "Ouvrir au démarrage"), d.home, "checkbox"),
     "home",
@@ -451,9 +470,9 @@ function settings(p, el) {
       d.receiveScope = d.receive ? d.scope : null;
       d.statsExport = !!interval && statsExport.checked;
       d.statsScope = d.statsExport ? d.scope : null;
-      await p.save();
+      const saved = await p.save();
       p.refresh();
-      new Notice(t("Saved", "Enregistré"));
+      if (saved) new Notice(t("Saved", "Enregistré"));
     },
     true,
   );

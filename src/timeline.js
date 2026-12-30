@@ -1,6 +1,6 @@
 const { locale } = require("./locale");
 const { t, button, field, dialog } = require("./ui");
-const { inspect } = require("./api");
+const { inspect, comparisonPath } = require("./api");
 const { identity, fetchBlob, eligible } = require("./sync");
 const { day, parse } = require("./core");
 function entries(p, tree) {
@@ -11,7 +11,7 @@ function entries(p, tree) {
   for (const file of tree.tree) {
     if (!["100644", "100755"].includes(file.mode) || !eligible(p, file.path))
       continue;
-    const name = file.path.normalize("NFC").toLowerCase();
+    const name = comparisonPath(file.path);
     if (paths.has(name)) throw Error(t("Duplicate paths", "Chemins en double"));
     paths.add(name);
     out.push(file);

@@ -92,6 +92,7 @@ const blob = (b) =>
 const validRepo = (s) =>
   /^[\w.-]+\/[\w.-]+$/.test(s) &&
   !s.split("/").some((x) => /^\.{1,2}$/.test(x));
+const comparisonPath = (path) => path.normalize("NFC").toLowerCase();
 const safePath = (path, d = {}) => {
   if (
     !path
@@ -113,14 +114,9 @@ const safePath = (path, d = {}) => {
     return false;
   return !(d.exclude || "")
     .split(/[,\n]/)
-    .map((x) =>
-      x
-        .trim()
-        .replace(/^\/+|\/+$/g, "")
-        .toLowerCase(),
-    )
+    .map((x) => comparisonPath(x.trim().replace(/^\/+|\/+$/g, "")))
     .filter(Boolean)
-    .some((x) => (path.toLowerCase() + "/").startsWith(x + "/"));
+    .some((x) => (comparisonPath(path) + "/").startsWith(x + "/"));
 };
 const encode = (path) => path.split("/").map(encodeURIComponent).join("/");
 async function inspect(api, repo, user, chosen) {
@@ -211,6 +207,7 @@ module.exports = {
   blob,
   validRepo,
   safePath,
+  comparisonPath,
   encode,
   inspect,
   push,

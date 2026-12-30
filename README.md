@@ -8,6 +8,14 @@ Grow a 3D orchard as you write, track your progress, and back up selected notes 
 
 Free and open source under the [MIT license](LICENSE). [Download the latest release](https://github.com/b05u3/ink-garden/releases/latest).
 
+### New in 3.4.0
+
+**Today** opens with your word goal, the last seven days, a focus timer and your orchard. Select a day to see what you wrote or a recent note to continue in its existing tab. **Dashboard** keeps the full calendar, analytics, custom panel layout and GitHub tools. Choose your opening view in preferences and hide recent titles when sharing your screen.
+
+- Use **Start or pause focus timer** from the command palette while writing. The session count excludes pauses and breaks. The sidebar also has timer controls.
+- **Continue recent writing** looks at up to seven days of tracked paths without reading note contents. Within each day it favors the current session’s last edited note, then the largest word additions.
+- Scheduled backups skip individual files over 20 MiB. Files beyond the batch limits wait for another scan. Backup Health reports ambiguous case or Unicode spellings so they can be resolved manually.
+
 ### Highlights
 
 - **Garden Replay:** watch up to 12 of your most active folders grow over the last 7 or 30 days. Playback uses words recorded in that period. Save an SVG frame without folder names, note titles, text, paths, or dates. The image does include aggregate word totals.
@@ -80,6 +88,14 @@ Use Node.js 22+ and npm. Run npm ci, npm run build, then npm test. Source lives 
 ## Français
 
 La version complète est gratuite et distribuée sous [licence MIT](LICENSE). [Télécharger la dernière version](https://github.com/b05u3/ink-garden/releases/latest) · [Guide pratique](#guide-pratique)
+
+### Nouveautés de la version 3.4.0
+
+**Aujourd’hui** réunit ton objectif, les sept derniers jours, le minuteur et ton verger. Sélectionne un jour pour retrouver tes séances ou une note récente pour reprendre la rédaction dans son onglet. Le **Tableau de bord** conserve le calendrier, les statistiques, la disposition de tes panneaux et les outils GitHub. Tu peux choisir ta vue de démarrage et masquer les titres récents dans les préférences.
+
+- La commande **Démarrer ou suspendre le minuteur** est accessible pendant la rédaction. Le compteur de séance exclut les pauses. Le minuteur est aussi disponible dans le panneau latéral.
+- **Reprendre une note récente** se base sur les chemins des sept derniers jours sans lire le contenu. Pour chaque jour, la dernière note modifiée pendant la session passe en premier, puis les notes avec le plus de mots ajoutés.
+- Les sauvegardes planifiées ignorent les fichiers de plus de 20 Mio et reportent le surplus au prochain passage. L’état des sauvegardes signale les chemins ambigus liés à la casse ou à la normalisation Unicode.
 
 ### Points forts
 

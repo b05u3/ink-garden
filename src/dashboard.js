@@ -1,5 +1,5 @@
 const { locale } = require("./locale");
-const { ItemView, setIcon, Notice } = require("obsidian");
+const { ItemView, setIcon } = require("obsidian");
 const {
   day,
   parse,
@@ -74,6 +74,7 @@ class Dashboard extends ItemView {
     this.p = p;
     this.mini = mini;
     this.period = mini ? "week" : "month";
+    this.mode = p.data.startView === "dashboard" ? "dashboard" : "today";
   }
   getViewType() {
     return this.mini ? "ink-garden-sidebar" : "ink-garden-calendar";
@@ -96,10 +97,12 @@ class Dashboard extends ItemView {
   }
   async onClose() {
     this.clearOrchard();
+    this.updateClock = null;
   }
   draw() {
     if (!this.orchard || this.p.data.hidden.includes("garden"))
       this.clearOrchard();
+    this.updateClock = null;
     const p = this.p,
       d = p.data,
       today = shift(new Date(), 0),
@@ -111,13 +114,41 @@ class Dashboard extends ItemView {
     const box = root.createDiv(this.mini ? "ig-box ig-mini" : "ig-box");
     box.style.setProperty("--ink", d.color);
     box.addClass("ig-theme-" + (d.theme || "native"));
-    const head = box.createDiv("ig-row");
+    const head = box.createDiv("ig-row ig-head");
     setIcon(head.createSpan("ig-icon"), "sprout");
     head.createEl("h2", { text: "Ink Garden" });
     if (this.mini) {
-      button(head, "↗", () => p.show());
+      button(head, "↗", () => p.show()).ariaLabel = t("Open Ink Garden", "Ouvrir Ink Garden");
       meter(box, t("Today", "Aujourd’hui"), d.days[now] || 0, d.goal);
+      if (!d.hidden.includes("timer")) this.updateClock = require("./today").focusStrip(p, box);
     } else {
+      const nav = head.createDiv("ig-switch");
+      nav.setAttribute("role", "group");
+      nav.setAttribute("aria-label", t("View", "Vue"));
+      for (const [mode, label] of [
+        ["today", t("Today", "Aujourd’hui")],
+        ["dashboard", t("Dashboard", "Tableau de bord")],
+      ]) {
+        const choice = button(nav, label, () => {
+          if (this.mode === mode) return;
+          this.mode = mode;
+          root.scrollTop = 0;
+          this.draw();
+          root.querySelector('.ig-switch [aria-pressed="true"]')?.focus({ preventScroll: true });
+        });
+        choice.setAttribute("aria-pressed", String(this.mode === mode));
+      }
+      const prefs = button(head, "", () =>
+        dialog(p, t("Preferences", "Préférences"), (el) => settings(p, el)),
+      );
+      setIcon(prefs, "settings");
+      prefs.ariaLabel = prefs.title = t("Preferences", "Préférences");
+      if (this.mode === "today") {
+        require("./today").today(this, box, today, detail);
+        root.scrollTop = old;
+        return;
+      }
+      const tools = box.createDiv("ig-row ig-pro");
       const options = [
         ["today", t("Today", "Aujourd’hui")],
         ["week", t("This week", "Cette semaine")],
@@ -137,17 +168,11 @@ class Dashboard extends ItemView {
         .reverse())
         options.push([y, y]);
       if (this.anchor) options.push(["past", t("Earlier", "Historique")]);
-      picker(head, options, this.anchor ? "past" : this.period, (v) => {
+      picker(tools, options, this.anchor ? "past" : this.period, (v) => {
         this.anchor = null;
         this.period = v;
         this.draw();
-      });
-      button(head, "⚙", () =>
-        dialog(p, t("Preferences", "Préférences"), (el) => settings(p, el)),
-      ).ariaLabel = t("Preferences", "Préférences");
-    }
-    if (!this.mini) {
-      const tools = box.createDiv("ig-row ig-pro");
+      }).ariaLabel = t("Date range", "Période");
       button(tools, t("Resume", "Reprendre là où j’en étais"), () =>
         require("./revisit").revisit(p),
       );
@@ -207,7 +232,7 @@ class Dashboard extends ItemView {
             : x;
         this.draw();
       };
-      button(bar, "‹", () => move(-1));
+      button(bar, "‹", () => move(-1)).ariaLabel = t("Previous period", "Période précédente");
       bar.createEl("strong", {
         text:
           this.period === "month"
@@ -216,7 +241,9 @@ class Dashboard extends ItemView {
               ? date(start)
               : date(start) + " – " + date(end),
       });
-      button(bar, "›", () => move(1)).disabled = end >= today;
+      const next = button(bar, "›", () => move(1));
+      next.ariaLabel = t("Next period", "Période suivante");
+      next.disabled = end >= today;
     }
     if (!this.mini) {
       const stats = box.createDiv("ig-stats");
@@ -372,10 +399,11 @@ class Dashboard extends ItemView {
         const chart = el.createDiv("ig-bars"),
           caption = el.createDiv({ text: date(start) + " – " + date(end) });
         for (const [a, b, n] of buckets) {
-          const bar = chart.createDiv();
+          const bar = chart.createEl("button");
           bar.style.height = Math.max(3, (100 * n) / max) + "%";
           bar.title = a + (a === b ? "" : " → " + b) + " · " + fmt(n);
-          bar.onmouseenter = () => caption.setText(bar.title);
+          bar.ariaLabel = bar.title + t(" words", " mots");
+          bar.onfocus = bar.onmouseenter = () => caption.setText(bar.title);
           bar.onclick = () => {
             if (a === b) return detail(p, a);
             this.period = "custom";

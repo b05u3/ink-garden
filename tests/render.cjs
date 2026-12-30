@@ -74,6 +74,7 @@ async function run() {
       },
     },
     vault: {
+      getFileByPath(path) { return this.getMarkdownFiles().find((file) => file.path === path); },
       on() {
         return {};
       },
@@ -101,6 +102,8 @@ async function run() {
     loadData: async () => ({
       repo: "user/test",
       days: { "2025-01-01": 123 },
+      order: ["calendar", "calendar", "retired-panel"],
+      hidden: null,
     }),
     registerView: (k, f) => (views[k] = f),
     registerInterval: (id) => win.clearInterval(id),
@@ -130,8 +133,32 @@ async function run() {
     const view = views[key](leaf),
       root = (view.contentEl = doc.createElement("div"));
     await view.onOpen();
+    assert(root.querySelector(".ig-session"));
+    if (view.mini) {
+      assert(root.querySelector(".ig-cell"));
+      assert(!root.querySelector(".ig-scene"));
+      continue;
+    }
+    assert.equal(view.mode, "today");
+    assert.equal(root.querySelectorAll(".ig-week-strip button").length, 7);
+    assert.equal(root.querySelectorAll('[aria-current="date"]').length, 1);
+    assert.equal(root.querySelector("progress").max, 500);
+    assert(!root.querySelector(".ig-github"));
+    assert(root.querySelector(".ig-scene canvas"));
+    assert.equal(p.data.order.length, 10);
+    assert.deepEqual(p.data.hidden, []);
+    p.data.hideRecent = true;
+    p.data.hidden = ["garden", "timer", "goals", "calendar"];
+    view.draw();
+    assert(!root.querySelector(".ig-scene, .ig-session, .ig-progress, .ig-week-strip, .ig-recent"));
+    p.data.hidden = [];
+    p.data.hideRecent = false;
+    view.draw();
+    root.querySelector(".ig-switch button:nth-child(2)").click();
+    assert.equal(view.mode, "dashboard");
     assert(root.querySelector(".ig-cell"));
-    if (view.mini) continue;
+    assert(root.querySelector(".ig-chart .ig-bars button").ariaLabel.includes("words"));
+    assert(root.querySelector(".ig-session") === null);
     assert.doesNotMatch(root.textContent, /Pro preview · €15|Aperçu Pro · 15 €/i);
     assert.equal(root.querySelectorAll(".ig-pro button").length, 2);
     assert(root.querySelector(".ig-scene canvas"));
@@ -156,6 +183,7 @@ async function run() {
     assert.match(fiction.textContent, /1,000 words added/);
     fiction.click();
     assert.deepEqual([...root.querySelectorAll(".ig-folder-notes button")].map((b) => b.textContent).filter((label) => label !== "Save goal"), ["a.md", "b.md"]);
+    assert.equal(root.querySelector(".ig-folder-notes input").type, "number");
     assert(!root.querySelector(".ig-butterfly"));
     assert.equal(
       root.querySelectorAll(".ig-panels>.ig-panel").length,
@@ -180,6 +208,8 @@ async function run() {
         assert.equal(root.querySelector(".ig-stats strong").textContent, "123");
     }
   }
+  p.data.startView = "dashboard";
+  assert.equal(views["ink-garden-calendar"](leaf).mode, "dashboard");
   const el = (p.tab.containerEl = doc.createElement("div"));
   let reads = 0,
     installed = false;

@@ -1,6 +1,40 @@
 const { day } = require("./core");
 const { button, dialog, t, field } = require("./ui");
 const { Notice } = require("obsidian");
+function session(data) {
+  return (data.focus ??= {
+    minutes: [25, 5, 15],
+    phase: 0,
+    round: 0,
+    flowers: {},
+  });
+}
+function remaining(f, now = Date.now()) {
+  const ms = f.end ? f.end - now : (f.left ?? f.minutes[f.phase] * 60000);
+  return Math.max(0, ms);
+}
+function formatTime(ms) {
+  const s = Math.ceil(ms / 1000);
+  return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+}
+function toggle(p, now = Date.now()) {
+  const f = session(p.data);
+  if (f.end && now >= f.end) return tick(p, now);
+  if (f.end) {
+    f.left = remaining(f, now);
+    f.end = null;
+  } else {
+    if (!f.left && !f.phase) f.words = 0;
+    f.end = now + remaining(f, now);
+    f.left = null;
+  }
+  refresh(p);
+}
+function refresh(p) {
+  p.save();
+  p.refresh();
+  p.focusDraw?.();
+}
 function tick(p, now = Date.now()) {
   const f = p.data.focus;
   if (!f?.end) return;
@@ -10,19 +44,22 @@ function tick(p, now = Date.now()) {
       f.flowers[k] = (f.flowers[k] || 0) + 1;
       f.round = (f.round + 1) % 4;
       f.phase = f.round ? 1 : 2;
-    } else f.phase = 0;
+    } else {
+      f.phase = 0;
+      f.words = 0;
+    }
     f.end = f.left = null;
     new Notice(
       f.phase
         ? t("A flower bloomed", "Une fleur a éclos")
         : t("Break complete", "Pause terminée"),
     );
-    p.save();
-    p.refresh();
-    p.focusDraw?.();
+    refresh(p);
   } else {
-    for (const l of p.app.workspace.getLeavesOfType("ink-garden-calendar"))
-      l.view.updateClock?.();
+    for (const type of ["ink-garden-calendar", "ink-garden-sidebar"])
+      for (const l of p.app.workspace.getLeavesOfType(type))
+        l.view.updateClock?.();
+    p.updateStatus?.();
     p.focusClock?.();
   }
 }
@@ -40,12 +77,7 @@ function retreat(p) {
   });
 }
 function timer(p, el, large = false) {
-  const f = (p.data.focus ??= {
-      minutes: [25, 5, 15],
-      phase: 0,
-      round: 0,
-      flowers: {},
-    }),
+  const f = session(p.data),
     duration = f.minutes[f.phase] * 60000;
   const titles = [
     t("Focus", "Concentration"),
@@ -62,14 +94,9 @@ function timer(p, el, large = false) {
   const count = f.flowers[day(new Date())] || 0;
   sky.createDiv({ text: count + t(" blooms today", " fleurs aujourd’hui") });
   function update() {
-    const left = Math.max(0, f.end ? f.end - Date.now() : (f.left ?? duration)),
-      seconds = Math.ceil(left / 1000),
+    const left = remaining(f),
       progress = 1 - left / duration;
-    clock.setText(
-      String(Math.floor(seconds / 60)).padStart(2, "0") +
-        ":" +
-        String(seconds % 60).padStart(2, "0"),
-    );
+    clock.setText(formatTime(left));
     clock.style.setProperty("--arc", progress * 360 + "deg");
     bed.setText(
       "🌷".repeat(Math.min(count, 8)) +
@@ -78,11 +105,6 @@ function timer(p, el, large = false) {
   }
   update();
   const row = el.createDiv("ig-row ig-focus-controls");
-  function save() {
-    p.save();
-    p.refresh();
-    p.focusDraw?.();
-  }
   button(
     row,
     f.end
@@ -90,26 +112,21 @@ function timer(p, el, large = false) {
       : f.left
         ? t("Resume", "Reprendre")
         : t("Start", "Démarrer"),
-    () => {
-      if (f.end && Date.now() >= f.end) return tick(p);
-      if (f.end) {
-        f.left = Math.max(1, f.end - Date.now());
-        f.end = null;
-      } else f.end = Date.now() + (f.left ?? duration);
-      save();
-    },
+    () => toggle(p),
     true,
   );
   if (f.end || f.left)
     button(row, t("Reset", "Recommencer"), () => {
       f.end = f.left = null;
-      save();
+      if (!f.phase) f.words = 0;
+      refresh(p);
     });
   if (f.phase)
     button(row, t("Skip break", "Passer la pause"), () => {
       f.phase = 0;
       f.end = f.left = null;
-      save();
+      f.words = 0;
+      refresh(p);
     });
   if (!large)
     button(row, t("Secret garden", "Jardin secret"), () => retreat(p));
@@ -126,9 +143,9 @@ function timer(p, el, large = false) {
       if (!values.every((n) => Number.isInteger(n) && n >= 1 && n <= 180))
         throw Error("1 – 180 min");
       f.minutes = values;
-      save();
+      refresh(p);
     });
   }
   return update;
 }
-module.exports = { tick, timer, retreat };
+module.exports = { tick, timer, retreat, session, remaining, formatTime, toggle };

@@ -36,8 +36,10 @@ module.exports = class Garden extends Plugin {
       await this.loadData(),
     );
     language(this.data.lang);
-    for (const id of Object.keys(titles()))
-      if (!this.data.order.includes(id)) this.data.order.push(id);
+    const ids = Object.keys(titles());
+    const order = Array.isArray(this.data.order) ? this.data.order : [];
+    this.data.order = [...new Set([...order, ...ids])].filter((id) => ids.includes(id));
+    if (!Array.isArray(this.data.hidden)) this.data.hidden = [];
     this.pending = Promise.resolve();
     this.dirty = new Set();
     this.changes = null;
@@ -84,7 +86,19 @@ module.exports = class Garden extends Plugin {
     });
     this.addSettingTab(new Settings(this.app, this));
     const { embed } = require("./garden");
-    const { tick, retreat } = require("./focus");
+    const { tick, retreat, toggle } = require("./focus");
+    this.addCommand({
+      id: "toggle-focus",
+      name: t("Start or pause focus timer", "Démarrer ou suspendre le minuteur"),
+      callback: () => toggle(this),
+    });
+    this.addCommand({
+      id: "continue-writing",
+      name: t("Continue recent writing", "Reprendre une note récente"),
+      callback: () => require("./today").resume(this).catch(
+        (e) => new Notice("Ink Garden · " + e.message),
+      ),
+    });
     this.addCommand({
       id: "secret-garden",
       name: t("Secret garden", "Jardin secret"),
@@ -118,7 +132,10 @@ module.exports = class Garden extends Plugin {
         const file = u.state.field(editorInfoField, false)?.file;
         if (!u.docChanged || file?.extension !== "md") return;
         const n = u.transactions.reduce((a, tr) => a + added(tr), 0);
-        if (n) logEdit(this.data, file.path, n);
+        if (n) {
+          logEdit(this.data, file.path, n);
+          this.lastWrittenPath = file.path;
+        }
         this.dirty.add(file.path);
         this.updateStatus();
         if (!this.timer)
@@ -191,10 +208,17 @@ module.exports = class Garden extends Plugin {
     );
   }
   updateStatus() {
-    this.status?.setText(
+    if (!this.status) return;
+    const f = this.data.focus;
+    const { formatTime, remaining } = require("./focus");
+    const clock = f?.end || f?.left
+      ? " · " + (f.end ? (f.phase ? t("Break", "Pause") : t("Focus", "Concentration")) : t("Paused", "Suspendu")) +
+        " " + formatTime(remaining(f))
+      : "";
+    this.status.setText(
       "🌱 " +
         fmt(this.data.days[day(new Date())] || 0) +
-        (this.data.repo ? " · " + this.statusText() : ""),
+        clock + (this.data.repo ? " · " + this.statusText() : ""),
     );
   }
   refresh() {
@@ -226,7 +250,10 @@ module.exports = class Garden extends Plugin {
       .catch(
         () =>
           new Notice(
-            "Ink Garden could not save writing data. Check vault permissions.",
+            t(
+              "Ink Garden could not save writing data. Check vault permissions.",
+              "Échec de l’enregistrement Ink Garden. Vérifie les droits du coffre.",
+            ),
           ),
       );
     return this.pending.then((result) => result === true);

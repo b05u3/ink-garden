@@ -1,4 +1,4 @@
-const { day, fmt, periodBounds, summarize, records, parse } = require("./core");
+const { day, fmt, periodBounds, summarize, records, parse, shift } = require("./core");
 const { button, field, t } = require("./ui");
 
 function progress(d, now = new Date()) {
@@ -6,7 +6,7 @@ function progress(d, now = new Date()) {
   const week = summarize(
     d,
     periodBounds(now, "week", null, d.weekStart)[0],
-    now,
+    shift(now, 0),
   ).total;
   const r = records(d.days, now);
   const weeks = new Map();
@@ -28,7 +28,7 @@ function progress(d, now = new Date()) {
 function plants(d, files) {
   const counts = new Map();
   for (const detail of Object.values(d.activity))
-    for (const [path, n] of Object.entries(detail.files))
+    for (const [path, n] of Object.entries(detail.files || {}))
       counts.set(path, (counts.get(path) || 0) + n);
   const folders = new Map();
   for (const f of files) {
@@ -60,15 +60,16 @@ function setFolderTarget(d, path, value) {
   }
   d.folderTargets = Object.fromEntries(targets);
 }
-function garden(p, el, view) {
+function garden(p, el, view, compact = false) {
   const d = p.data,
     now = new Date(),
     r = progress(d, now);
   const panel = el.createDiv("ig-forest");
-  panel.createEl("strong", {
+  const header = panel.createDiv("ig-forest-head");
+  header.createEl("strong", {
     text: t("Level ", "Niveau ") + r.level + " · " + fmt(r.xp) + " XP",
   });
-  for (const [name, n, max] of [
+  if (!compact) for (const [name, n, max] of [
     [t("Day", "Jour"), r.today, d.goal],
     [t("Week", "Semaine"), r.week, d.weekGoal],
   ])
@@ -76,7 +77,7 @@ function garden(p, el, view) {
       text: (n >= max ? "✓ " : "○ ") + name + " · " + fmt(n) + " / " + fmt(max),
     });
 
-  button(panel, t("Garden Replay", "Replay du verger"), () => require("./replay").replay(p));
+  button(header, t("Garden Replay", "Replay du verger"), () => require("./replay").replay(p));
   const all = plants(d, p.app.vault.getMarkdownFiles());
   if (!all.length) {
     view.clearOrchard();
@@ -91,15 +92,20 @@ function garden(p, el, view) {
   const controls = panel.createDiv("ig-row");
   const last = Math.max(0, Math.ceil(all.length / 16) - 1),
     page = Math.min(view.page || 0, last);
-  button(controls, "‹", () => {
+  if (!last) controls.hidden = true;
+  const previous = button(controls, "‹", () => {
     view.page = page - 1;
     view.draw();
-  }).disabled = !page;
+  });
+  previous.ariaLabel = t("Previous folders", "Dossiers précédents");
+  previous.disabled = !page;
   controls.createSpan({ text: page + 1 + " / " + (last + 1) });
-  button(controls, "›", () => {
+  const next = button(controls, "›", () => {
     view.page = page + 1;
     view.draw();
-  }).disabled = page === last;
+  });
+  next.ariaLabel = t("Next folders", "Dossiers suivants");
+  next.disabled = page === last;
   const pageItems = all.slice(page * 16, page * 16 + 16);
   const sceneKey = JSON.stringify([
     now.getMonth(),
@@ -152,7 +158,7 @@ function garden(p, el, view) {
       const percent = Math.floor(folder.count / folder.target * 100);
       targetLine.createSpan({ cls: "ig-desc", text: t("Folder goal: ", "Objectif du dossier : ") + fmt(folder.count) + " / " + fmt(folder.target) + " (" + fmt(percent) + "%)" });
     }
-    const input = field(targetLine, t("Word goal", "Objectif en mots"), "number");
+    const input = field(targetLine, t("Word goal", "Objectif en mots"), "", "number");
     input.min = "1";
     input.max = "10000000";
     input.step = "1";
@@ -238,7 +244,7 @@ function garden(p, el, view) {
 function embed(p, source, el) {
   const key = source.trim(),
     period = ["today", "month", "week"].includes(key) ? key : "week";
-  const now = new Date(),
+  const now = shift(new Date(), 0),
     s = summarize(
       p.data,
       periodBounds(now, period, null, p.data.weekStart)[0],

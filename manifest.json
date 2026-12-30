@@ -1,9 +1,9 @@
 {
   "id": "ink-garden",
   "name": "Ink Garden",
-  "version": "3.3.1",
+  "version": "3.4.0",
   "minAppVersion": "1.11.4",
-  "description": "Grow a 3D orchard as you write, track your progress, and back up selected notes to GitHub.",
+  "description": "Grow a 3D orchard as you write, resume recent notes, track focus sessions, and back up selected files to GitHub.",
   "author": "b05u3",
   "isDesktopOnly": false
 }
